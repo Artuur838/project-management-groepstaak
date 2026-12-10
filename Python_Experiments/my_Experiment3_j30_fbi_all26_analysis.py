@@ -5,20 +5,23 @@ Input:
   Summary_Files/Experiment_3_j30_study/fbi/j30_fbi_results.csv   (experiment 2, consistency check)
   Example_Files/j30opt.sm
 
+Benchmark: every comparison uses the published optimum (j30opt.sm). Main results are on the
+360 projects with RS < 1.0 (at RS = 1.0 every heuristic is optimal); values over all 480
+projects are also reported for footnotes.
+
 Output (Summary_Files/Experiment_3_j30_study/fbi_all26/):
-  table8_overall.csv        - overall results (480 projects, gap above CPM and best known BK)
+  table8_overall.csv        - overall results (360 projects, deviation from optimum and gap above CPM)
+  table8_overall_all480.csv - same over all 480 projects (footnote)
   table9_vs_optimum.csv     - step-by-step comparison with the optimum (360 projects, RS < 1.0),
                               with all computation times from this single run
-  table10_per_parameter.csv - gap above CPM before/after FBI per NC, RF, RS level
-  tableA1_per_heuristic.csv - results per heuristic
+  table10_per_parameter.csv - deviation from optimum before/after FBI per RS (480), RF and NC (360) level
+  tableA1_per_heuristic.csv - results per heuristic (360 projects)
   heatmap_reduction_rs_rf.csv
   summary.txt               - all numbers quoted in sections 4.5-4.9
   fig3_base_gap_vs_reduction.png, fig4_reduction_heatmap_rs_rf.png, fig5_quality_vs_time.png
 
 Definitions
   "FBI" on a heuristic = FBI with the same SGS as its baseline.
-  BK (best known) per project = shortest makespan over 65 variants:
-      26 baselines + 26 FBI (same SGS) + 13 parallel baselines with serial FBI.
   Iterations = backward-forward cycles run, including the final one without improvement.
 """
 
@@ -99,34 +102,26 @@ def main():
     def same(i, rule, sgs):  # FBI with the same SGS as the baseline
         return runs[i][(rule, sgs, sgs)]
 
-    # ---------- BK ----------
-    bk = {}
+    # ---------- Check against the optimum ----------
     for i in insts:
-        cands = []
-        for rule, sgs in HEURISTICS:
-            x = same(i, rule, sgs)
-            cands += [x["base"], x["fbi"]]
-            if sgs == "Parallel":
-                cands.append(runs[i][(rule, "Parallel", "Serial")]["fbi"])
-        bk[i] = min(cands)
-        if bk[i] < info[i]["opt"]:
-            raise ValueError(f"{i}: schedule shorter than the published optimum")
-    lines.append(f"BK equals the optimum in {sum(bk[i] == info[i]['opt'] for i in insts)}/{len(insts)} projects")
+        for x in runs[i].values():
+            if min(x["base"], x["fbi"]) < info[i]["opt"]:
+                raise ValueError(f"{i}: schedule shorter than the published optimum")
+    lines.append("Check: no schedule is shorter than the published optimum")
 
     # ---------- Table 8 ----------
     def method_rows(ms_time_list):
         """ms_time_list: list of (instance, makespan, time_ms)."""
         return {
+            "dev_opt": mean(gap(ms, info[i]["opt"]) for i, ms, _ in ms_time_list),
+            "pct_optimal": 100 * mean(ms == info[i]["opt"] for i, ms, _ in ms_time_list),
             "gap_cpm": mean(gap(ms, info[i]["cpm"]) for i, ms, _ in ms_time_list),
-            "gap_bk": mean(gap(ms, bk[i]) for i, ms, _ in ms_time_list),
-            "eq_bk": 100 * mean(ms == bk[i] for i, ms, _ in ms_time_list),
-            "eq_cpm": 100 * mean(ms == info[i]["cpm"] for i, ms, _ in ms_time_list),
             "ms": mean(t for _, _, t in ms_time_list),
         }
 
-    def runs_of(sgs, fbi_sgs, which, rules=PRIORITY_RULES):
+    def runs_of(sgs, fbi_sgs, which, rules=PRIORITY_RULES, pool=None):
         out = []
-        for i in insts:
+        for i in (hard if pool is None else pool):
             for rule in rules:
                 x = runs[i][(rule, sgs, fbi_sgs)]
                 if which == "base":
@@ -135,40 +130,40 @@ def main():
                     out.append((i, x["fbi"], x["t_base"] + x["t_fbi"]))
         return out
 
-    multi_base = [(i, min(same(i, r, s)["base"] for r, s in HEURISTICS),
-                   sum(same(i, r, s)["t_base"] for r, s in HEURISTICS)) for i in insts]
-    multi_fbi = [(i, min(same(i, r, s)["fbi"] for r, s in HEURISTICS),
-                  sum(same(i, r, s)["t_base"] + same(i, r, s)["t_fbi"] for r, s in HEURISTICS)) for i in insts]
-    t8_spec = [
-        ("Baseline, serial (avg. 13 rules)", runs_of("Serial", "Serial", "base")),
-        ("FBI, serial (avg. 13 rules)", runs_of("Serial", "Serial", "fbi")),
-        ("Baseline, parallel (avg. 13 rules)", runs_of("Parallel", "Parallel", "base")),
-        ("FBI, parallel (avg. 13 rules)", runs_of("Parallel", "Parallel", "fbi")),
-        ("Parallel baseline + FBI with serial SGS", runs_of("Parallel", "Serial", "fbi")),
-        ("Best single rule: LFT parallel", runs_of("Parallel", "Parallel", "base", ["LFT"])),
-        ("LFT parallel + FBI", runs_of("Parallel", "Parallel", "fbi", ["LFT"])),
-        ("LFT serial", runs_of("Serial", "Serial", "base", ["LFT"])),
-        ("LFT serial + FBI", runs_of("Serial", "Serial", "fbi", ["LFT"])),
-        ("Multi-pass: best of 26 baselines", multi_base),
-        ("Multi-pass: best of 26 FBI", multi_fbi),
-    ]
-    t8 = []
-    for label, data in t8_spec:
-        m = method_rows(data)
-        t8.append({"method": label, **{k: round(v, 2) for k, v in m.items()}})
-    write_csv("table8_overall.csv", t8)
-    lines.append("\nTable 8 (480 projects): gap CPM | gap BK | =BK % | =CPM % | ms/project")
-    lines += [f"  {t['method']:42} {t['gap_cpm']:6.2f} {t['gap_bk']:6.2f} {t['eq_bk']:6.1f} "
-              f"{t['eq_cpm']:6.1f} {t['ms']:8.2f}" for t in t8]
+    # Multi-pass methods (best of 26) are reported in table 9 only, so they are not repeated here.
+    def t8_spec(pool):
+        return [
+            ("Baseline, serial (avg. 13 rules)", runs_of("Serial", "Serial", "base", pool=pool)),
+            ("FBI, serial (avg. 13 rules)", runs_of("Serial", "Serial", "fbi", pool=pool)),
+            ("Baseline, parallel (avg. 13 rules)", runs_of("Parallel", "Parallel", "base", pool=pool)),
+            ("FBI, parallel (avg. 13 rules)", runs_of("Parallel", "Parallel", "fbi", pool=pool)),
+            ("Parallel baseline + FBI with serial SGS", runs_of("Parallel", "Serial", "fbi", pool=pool)),
+            ("Best single rule: LFT parallel", runs_of("Parallel", "Parallel", "base", ["LFT"], pool=pool)),
+            ("LFT parallel + FBI", runs_of("Parallel", "Parallel", "fbi", ["LFT"], pool=pool)),
+            ("LFT serial", runs_of("Serial", "Serial", "base", ["LFT"], pool=pool)),
+            ("LFT serial + FBI", runs_of("Serial", "Serial", "fbi", ["LFT"], pool=pool)),
+        ]
+    for pool, fname, title in ((hard, "table8_overall.csv", "360 projects, RS < 1.0"),
+                               (insts, "table8_overall_all480.csv", "all 480 projects")):
+        t8 = []
+        for label, data in t8_spec(pool):
+            m = method_rows(data)
+            t8.append({"method": label, **{k: round(v, 2) for k, v in m.items()}})
+        write_csv(fname, t8)
+        lines.append(f"\nTable 8 ({title}): dev. opt % | % optimal | gap CPM % | ms/project")
+        lines += [f"  {t['method']:42} {t['dev_opt']:6.2f} {t['pct_optimal']:6.1f} {t['gap_cpm']:6.2f} "
+                  f"{t['ms']:8.2f}" for t in t8]
 
     # ---------- Per heuristic (Table A1) ----------
     per_h = []
     for rule, sgs in HEURISTICS:
-        xs = [(i, same(i, rule, sgs)) for i in insts]
-        b = mean(gap(x["base"], info[i]["cpm"]) for i, x in xs)
-        f_ = mean(gap(x["fbi"], info[i]["cpm"]) for i, x in xs)
+        xs = [(i, same(i, rule, sgs)) for i in hard]
+        b = mean(gap(x["base"], info[i]["opt"]) for i, x in xs)
+        f_ = mean(gap(x["fbi"], info[i]["opt"]) for i, x in xs)
         per_h.append({"rule": rule, "sgs": sgs, "base_gap": b, "fbi_gap": f_, "reduction": b - f_,
                       "improved_pct": 100 * mean(x["fbi"] < x["base"] for _, x in xs),
+                      "optimal_base_pct": 100 * mean(x["base"] == info[i]["opt"] for i, x in xs),
+                      "optimal_fbi_pct": 100 * mean(x["fbi"] == info[i]["opt"] for i, x in xs),
                       "avg_iter": mean(x["cycles"] for _, x in xs)})
     for key, rank_key in (("base_gap", "base_rank"), ("fbi_gap", "fbi_rank")):
         for rank, h in enumerate(sorted(per_h, key=lambda h: h[key]), start=1):
@@ -176,20 +171,24 @@ def main():
     per_h.sort(key=lambda h: h["base_gap"])
     write_csv("tableA1_per_heuristic.csv", [
         {k: (round(v, 2) if isinstance(v, float) else v) for k, v in h.items()} for h in per_h])
-    lines.append("\nTable A1: rule sgs | base gap | FBI gap | red. | improved % | iter | base rank | FBI rank")
+    lines.append("\nTable A1 (360 projects): rule sgs | base dev. opt | FBI dev. opt | red. | improved % | "
+                 "% opt base | % opt FBI | iter | base rank | FBI rank")
     lines += [f"  {h['rule']:5} {h['sgs']:8} {h['base_gap']:6.2f} {h['fbi_gap']:6.2f} {h['reduction']:6.2f} "
-              f"{h['improved_pct']:5.1f} {h['avg_iter']:5.2f} {h['base_rank']:3} {h['fbi_rank']:3}" for h in per_h]
+              f"{h['improved_pct']:5.1f} {h['optimal_base_pct']:5.1f} {h['optimal_fbi_pct']:5.1f} "
+              f"{h['avg_iter']:5.2f} {h['base_rank']:3} {h['fbi_rank']:3}" for h in per_h]
 
     # ---------- Section 4.5 statistics ----------
     same_runs = [(i, same(i, r, s)) for i in insts for r, s in HEURISTICS]
-    improved = [x for _, x in same_runs if x["fbi"] < x["base"]]
-    lines.append("\nSection 4.5 (FBI with same SGS, 12,480 runs):")
-    lines.append(f"  runs improved: {100 * len(improved) / len(same_runs):.1f}%")
-    lines.append(f"  avg. makespan reduction when improved: "
-                 f"{mean((x['base'] - x['fbi']) / x['base'] * 100 for x in improved):.2f}%")
-    lines.append(f"  runs longer than baseline: {sum(x['fbi'] > x['base'] for _, x in same_runs)}")
-    lines.append(f"  runs with <= 2 iterations: {100 * mean(x['cycles'] <= 2 for _, x in same_runs):.1f}%; "
-                 f"max iterations: {max(x['cycles'] for _, x in same_runs)}")
+    hard_runs = [(i, same(i, r, s)) for i in hard for r, s in HEURISTICS]
+    for title, pool_runs in (("360 projects, RS < 1.0", hard_runs), ("all 480 projects", same_runs)):
+        improved = [x for _, x in pool_runs if x["fbi"] < x["base"]]
+        lines.append(f"\nSection 4.5 (FBI with same SGS, {len(pool_runs):,} runs, {title}):")
+        lines.append(f"  runs improved: {100 * len(improved) / len(pool_runs):.1f}%")
+        lines.append(f"  avg. makespan reduction when improved: "
+                     f"{mean((x['base'] - x['fbi']) / x['base'] * 100 for x in improved):.2f}%")
+        lines.append(f"  runs longer than baseline: {sum(x['fbi'] > x['base'] for _, x in pool_runs)}")
+        lines.append(f"  runs with <= 2 iterations: {100 * mean(x['cycles'] <= 2 for _, x in pool_runs):.1f}%; "
+                     f"max iterations: {max(x['cycles'] for _, x in pool_runs)}")
     bg = [h["base_gap"] for h in per_h]
     rd = [h["reduction"] for h in per_h]
     lines.append(f"  correlation base gap vs reduction (26 heuristics): r = {statistics.correlation(bg, rd):.2f}")
@@ -198,13 +197,16 @@ def main():
     par_ranks = [h["fbi_rank"] for h in per_h if h["sgs"] == "Parallel"]
     ser_ranks = [h["fbi_rank"] for h in per_h if h["sgs"] == "Serial"]
     lines.append(f"  after FBI: worst parallel rank {max(par_ranks)}, best serial rank {min(ser_ranks)}")
+    lines.append("  FBI top 10: " + ", ".join(f"{h['rule']}-{h['sgs']}"
+                                              for h in sorted(per_h, key=lambda h: h["fbi_rank"])[:10]))
     top3 = sorted(per_h, key=lambda h: h["fbi_rank"])[:3]
     lines.append("  FBI top 3: " + ", ".join(f"{h['rule']}-{h['sgs']}" for h in top3))
-    for label, sel in (("serial", [x for (i, x), (r, s) in zip(same_runs, HEURISTICS * len(insts)) if s == "Serial"]),
-                       ("parallel", [x for (i, x), (r, s) in zip(same_runs, HEURISTICS * len(insts)) if s == "Parallel"]),
-                       ("LFT parallel", [same(i, "LFT", "Parallel") for i in insts])):
+    for label, sel in (("serial", [x for (i, x), (r, s) in zip(hard_runs, HEURISTICS * len(hard)) if s == "Serial"]),
+                       ("parallel", [x for (i, x), (r, s) in zip(hard_runs, HEURISTICS * len(hard)) if s == "Parallel"]),
+                       ("LFT parallel", [same(i, "LFT", "Parallel") for i in hard])):
         p = wilcoxon([x["base"] for x in sel], [x["fbi"] for x in sel]).pvalue
-        lines.append(f"  Wilcoxon {label}: p = {p:.3g} (n = {len(sel)})")
+        p_txt = f"{p:.3g}" if p > 0 else "< 1e-300 (below floating-point precision)"
+        lines.append(f"  Wilcoxon {label} (360 projects): p = {p_txt} (n = {len(sel)})")
     # serial FBI on parallel baselines vs parallel FBI, per run
     pairs = [(runs[i][(r, "Parallel", "Serial")]["fbi"], runs[i][(r, "Parallel", "Parallel")]["fbi"])
              for i in insts for r in PRIORITY_RULES]
@@ -214,25 +216,29 @@ def main():
 
     # ---------- Table 10 + heatmap ----------
     t10 = []
-    for name, key, values in (("RS", "rs", RS_VALUES), ("RF", "rf", RF_VALUES), ("NC", "nc", NC_VALUES)):
+    # RS over all 480 projects (RS = 1.0 is a level of its own), RF and NC over the 360 with RS < 1.0
+    for name, key, values, pool_runs in (("RS", "rs", RS_VALUES, same_runs), ("RF", "rf", RF_VALUES, hard_runs),
+                                         ("NC", "nc", NC_VALUES, hard_runs)):
         for v in values:
-            sel = [(i, x) for i, x in same_runs if info[i][key] == v]
-            b = mean(gap(x["base"], info[i]["cpm"]) for i, x in sel)
-            f_ = mean(gap(x["fbi"], info[i]["cpm"]) for i, x in sel)
-            t10.append({"parameter": name, "level": v, "base_gap": round(b, 2), "fbi_gap": round(f_, 2),
+            sel = [(i, x) for i, x in pool_runs if info[i][key] == v]
+            b = mean(gap(x["base"], info[i]["opt"]) for i, x in sel)
+            f_ = mean(gap(x["fbi"], info[i]["opt"]) for i, x in sel)
+            t10.append({"parameter": name, "level": v, "base_dev": round(b, 2), "fbi_dev": round(f_, 2),
                         "reduction_pp": round(b - f_, 2),
+                        "share_removed_pct": round(100 * (b - f_) / b, 1) if b > 0 else 0.0,
                         "improved_pct": round(100 * mean(x["fbi"] < x["base"] for _, x in sel), 1)})
     write_csv("table10_per_parameter.csv", t10)
-    lines.append("\nTable 10: parameter level | base gap | FBI gap | reduction | improved %")
-    lines += [f"  {t['parameter']} {t['level']:5} {t['base_gap']:6.2f} {t['fbi_gap']:6.2f} "
-              f"{t['reduction_pp']:6.2f} {t['improved_pct']:5.1f}" for t in t10]
+    lines.append("\nTable 10 (deviation from optimum): parameter level | base | FBI | reduction pp | "
+                 "share removed % | improved %")
+    lines += [f"  {t['parameter']} {t['level']:5} {t['base_dev']:6.2f} {t['fbi_dev']:6.2f} "
+              f"{t['reduction_pp']:6.2f} {t['share_removed_pct']:5.1f} {t['improved_pct']:5.1f}" for t in t10]
 
     heat = []
     for rf in RF_VALUES:
         row = []
         for rs in RS_VALUES:
             sel = [(i, x) for i, x in same_runs if info[i]["rf"] == rf and info[i]["rs"] == rs]
-            row.append(mean(gap(x["base"], info[i]["cpm"]) - gap(x["fbi"], info[i]["cpm"]) for i, x in sel))
+            row.append(mean(gap(x["base"], info[i]["opt"]) - gap(x["fbi"], info[i]["opt"]) for i, x in sel))
         heat.append(row)
     write_csv("heatmap_reduction_rs_rf.csv", [
         {"RF": rf, **{f"RS={rs}": round(heat[a][b], 2) for b, rs in enumerate(RS_VALUES)}}
@@ -295,9 +301,11 @@ def main():
                    edgecolor="#fcfcfb", linewidth=1.5, label=f"{sgs} SGS", zorder=3)
     for h in per_h:
         if h["rule"] in ("SPT", "LFT", "LST") or h["reduction"] == max(rd):
+            left = (h["rule"], h["sgs"]) == ("LFT", "Parallel")  # avoid overlap with LST-S
             ax.annotate(f"{h['rule']}-{h['sgs'][0]}", (h["base_gap"], h["reduction"]),
-                        textcoords="offset points", xytext=(6, -3), fontsize=8, color=INK2)
-    ax.set_xlabel("Baseline gap above CPM (%)", color=INK2, fontsize=9)
+                        textcoords="offset points", xytext=(-6, -3) if left else (6, -3),
+                        ha="right" if left else "left", fontsize=8, color=INK2)
+    ax.set_xlabel("Baseline deviation from optimum (%)", color=INK2, fontsize=9)
     ax.set_ylabel("Reduction by FBI (percentage points)", color=INK2, fontsize=9)
     ax.set_title(f"r = {statistics.correlation(bg, rd):.2f}", color=INK, fontsize=10, loc="left")
     ax.legend(frameon=False, fontsize=9)
@@ -315,7 +323,8 @@ def main():
     ax.set_yticks(range(4), [f"{v:.2f}" for v in RF_VALUES])
     ax.set_xlabel("RS (resource strength, low = scarce)", color=INK2, fontsize=9)
     ax.set_ylabel("RF (resource factor)", color=INK2, fontsize=9)
-    ax.set_title("Gap reduction by FBI (pp), avg. of 26 heuristics", color=INK, fontsize=10, loc="left")
+    ax.set_title("Reduction of deviation from optimum by FBI (pp), avg. of 26 heuristics",
+                 color=INK, fontsize=10, loc="left")
     for a in range(4):
         for b in range(4):
             v = heat[a][b]
@@ -336,7 +345,7 @@ def main():
     style(ax)
     for color, sgs in zip(SERIES[:2], SGS):
         for k, (rule, s) in enumerate(h for h in HEURISTICS if h[1] == sgs):
-            xs = [same(i, rule, s) for i in insts]
+            xs = [same(i, rule, s) for i in hard]
             t_b = mean(x["t_base"] for x in xs)
             t_f = mean(x["t_base"] + x["t_fbi"] for x in xs)
             h = next(h for h in per_h if (h["rule"], h["sgs"]) == (rule, s))
@@ -346,13 +355,14 @@ def main():
                        label=f"{sgs} baseline" if k == 0 else None)
             ax.scatter([t_f], [h["fbi_gap"]], s=26, color=color, edgecolor="#fcfcfb", linewidth=1, zorder=3,
                        label=f"{sgs} + FBI" if k == 0 else None)
-    for t, label in ((t8[9], "Best of 26 baselines"), (t8[10], "Best of 26 FBI")):
-        ax.scatter([t["ms"]], [t["gap_cpm"]], marker="D", s=40, color=INK, zorder=3)
-        ax.annotate(label, (t["ms"], t["gap_cpm"]), textcoords="offset points", xytext=(-8, 8),
-                    ha="right", fontsize=8, color=INK2)
+    for t, label, offset in ((t9[1], "Best of 26 baselines", (-10, 6)),
+                             (t9[4], "Serial FBI on all 26, best kept", (-10, -12))):
+        ax.scatter([t["avg_time_ms"]], [t["avg_dev_from_opt_pct"]], marker="D", s=40, color=INK, zorder=3)
+        ax.annotate(label, (t["avg_time_ms"], t["avg_dev_from_opt_pct"]), textcoords="offset points",
+                    xytext=offset, ha="right", fontsize=8, color=INK2)
     ax.set_xscale("log")
     ax.set_xlabel("Computation time per project (ms, log scale)", color=INK2, fontsize=9)
-    ax.set_ylabel("Gap above CPM (%)", color=INK2, fontsize=9)
+    ax.set_ylabel("Deviation from optimum (%)", color=INK2, fontsize=9)
     ax.legend(frameon=False, fontsize=8, loc="upper right", ncol=2)
     fig.tight_layout()
     fig.savefig(OUT / "fig5_quality_vs_time.png", dpi=200, facecolor="#fcfcfb")

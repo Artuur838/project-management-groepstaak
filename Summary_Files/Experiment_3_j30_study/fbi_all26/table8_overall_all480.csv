@@ -1,0 +1,10 @@
+method,dev_opt,pct_optimal,gap_cpm,ms
+"Baseline, serial (avg. 13 rules)",9.98,37.47,25.9,1.26
+"FBI, serial (avg. 13 rules)",4.81,50.96,19.75,2.87
+"Baseline, parallel (avg. 13 rules)",7.46,36.47,22.76,1.36
+"FBI, parallel (avg. 13 rules)",3.62,46.65,18.01,2.71
+Parallel baseline + FBI with serial SGS,3.48,55.51,18.1,2.96
+Best single rule: LFT parallel,4.27,42.92,18.89,1.33
+LFT parallel + FBI,3.16,47.71,17.41,2.52
+LFT serial,5.58,50.0,20.81,1.28
+LFT serial + FBI,3.91,53.96,18.59,2.65
