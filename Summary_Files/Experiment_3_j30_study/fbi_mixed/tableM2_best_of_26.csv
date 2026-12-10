@@ -1,0 +1,5 @@
+method,dev_opt,pct_optimal,ms,dev_opt_all480
+Best of 26 baselines,2.47,51.9,13.5,1.85
+"Standard serial FBI on all 26, best kept",1.17,67.2,34.2,0.88
+"Fixed FBI parallel/serial on all 26, best kept",0.98,67.8,28.7,0.74
+"Mixed FBI on all 26, best kept",0.51,79.2,81.9,0.39

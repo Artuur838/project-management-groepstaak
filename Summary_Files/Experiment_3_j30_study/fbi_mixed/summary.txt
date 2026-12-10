@@ -1,0 +1,80 @@
+Projects: 480 (360 with RS < 1.0); heuristic runs: 12480
+Check: standard FBI identical to experiment 1; no schedule shorter than the optimum; no FBI schedule longer than its baseline
+
+Table M1 (360 projects): dev. opt % | % optimal | ms/project
+  Baseline (serial)                           13.31   16.6    0.50
+  Standard FBI (serial)                        6.41   34.6    1.29
+  Fixed FBI parallel/serial (serial)           4.42   41.1    1.09
+  Mixed FBI (serial)                           2.47   53.1    3.22
+  Baseline (parallel)                          9.94   15.3    0.54
+  Standard FBI (parallel)                      4.82   28.9    1.16
+  Fixed FBI parallel/serial (parallel)         3.34   46.3    1.12
+  Mixed FBI (parallel)                         2.46   53.3    3.08
+  Baseline (all 26)                           11.62   16.0    0.52
+  Standard FBI (all 26)                        5.61   31.7    1.23
+  Fixed FBI parallel/serial (all 26)           3.88   43.7    1.10
+  Mixed FBI (all 26)                           2.47   53.2    3.15
+  Baseline (LFT parallel)                      5.69   23.9    0.53
+  Standard FBI (LFT parallel)                  4.21   30.3    1.04
+  Fixed FBI parallel/serial (LFT parallel)     2.80   50.0    1.05
+  Mixed FBI (LFT parallel)                     2.13   55.0    2.87
+  mixed vs standard FBI: shorter in 4714, longer in 74 of 9360 runs; Wilcoxon p = < 1e-300
+  mixed vs fixed parallel/serial FBI: shorter in 2584, longer in 39 of 9360 runs; Wilcoxon p = < 1e-300
+  standard serial AND parallel FBI run separately, best kept: 3.34%
+  mixed FBI iterations: mean 1.93, max 6, <= 2 iterations in 87.7% of the runs
+
+Table M2 (360 projects): dev. opt % | % optimal | ms/project | (all 480)
+  Best of 26 baselines                               2.47   51.9    13.5 (1.85%)
+  Standard serial FBI on all 26, best kept           1.17   67.2    34.2 (0.88%)
+  Fixed FBI parallel/serial on all 26, best kept     0.98   67.8    28.7 (0.74%)
+  Mixed FBI on all 26, best kept                     0.51   79.2    81.9 (0.39%)
+
+Table M3 (360 projects): rule sgs | base | standard FBI | mixed FBI | mixed % opt | ranks
+  LFT   Parallel   5.69   4.21   2.13  55.0    1   2   2
+  LST   Parallel   6.07   4.20   2.20  55.8    2   1   4
+  LST   Serial     6.56   5.19   2.23  54.4    3  14   6
+  MTS   Parallel   6.87   4.54   2.37  52.5    4   3   8
+  LFT   Serial     7.44   5.21   2.20  54.2    5  15   5
+  MTS   Serial     8.74   5.67   2.36  53.9    6  18   7
+  MSLK  Parallel   8.91   5.01   2.84  53.6    7  11  26
+  LNRJ  Parallel   9.15   4.87   2.75  51.7    8   7  24
+  MIS   Parallel   9.90   4.70   2.45  53.6    9   4  12
+  GRPW  Parallel  10.52   4.78   2.43  54.7   10   5  11
+  EST   Parallel  10.61   4.92   2.16  54.7   11   8   3
+  GCRWC Parallel  11.19   4.96   2.62  53.1   12   9  20
+  EFT   Parallel  11.32   4.96   2.42  50.8   13  10  10
+  EST   Serial    11.99   4.84   2.08  55.3   14   6   1
+  GRWC  Parallel  12.28   5.22   2.59  52.8   15  16  19
+  MSLK  Serial    12.66   7.91   2.64  50.3   16  26  21
+  MIS   Serial    12.79   6.01   2.46  52.8   17  19  13
+  LPT   Parallel  13.32   5.18   2.50  53.6   18  13  14
+  SPT   Parallel  13.39   5.13   2.53  51.4   19  12  17
+  GRPW  Serial    13.75   6.58   2.40  56.1   20  20   9
+  LNRJ  Serial    14.25   7.87   2.70  52.5   21  25  22
+  GCRWC Serial    14.29   6.72   2.52  54.4   22  21  15
+  EFT   Serial    15.44   5.36   2.53  53.1   23  17  16
+  GRWC  Serial    15.85   7.13   2.78  49.2   24  22  25
+  LPT   Serial    16.45   7.16   2.70  51.1   25  23  23
+  SPT   Serial    22.80   7.65   2.56  53.3   26  24  18
+  spread best-worst heuristic: baseline 17.11 pp, standard FBI 3.71 pp, mixed FBI 0.76 pp
+  mixed FBI top 5: EST-Serial, LFT-Parallel, EST-Parallel, LST-Parallel, LFT-Serial
+
+Table M4 (dev. opt %): parameter level | base | standard | mixed | extra red. pp | share removed std % | mixed %
+  RS   0.2  16.99   9.86   4.94   4.92  42.0  70.9
+  RS   0.5  11.04   4.65   1.92   2.73  57.9  82.6
+  RS   0.7   6.84   2.34   0.54   1.80  65.9  92.1
+  RS   1.0   0.00   0.00   0.00   0.00   0.0   0.0
+  RF  0.25   6.94   3.10   0.52   2.58  55.4  92.6
+  RF   0.5  11.82   6.21   2.64   3.57  47.4  77.6
+  RF  0.75  13.81   6.55   3.13   3.41  52.6  77.3
+  RF   1.0  13.93   6.60   3.58   3.02  52.6  74.3
+  NC   1.5  12.62   6.20   2.59   3.61  50.8  79.5
+  NC   1.8  11.65   5.63   2.46   3.16  51.7  78.8
+  NC   2.1  10.61   5.01   2.35   2.66  52.7  77.9
+
+Table M5: improving steps per backward/forward combination
+  serial/serial        3939 (45.5%)
+  serial/parallel       876 (10.1%)
+  parallel/serial      2874 (33.2%)
+  parallel/parallel     975 (11.3%)
+  runs in which mixed FBI used more than one combination: 1000
