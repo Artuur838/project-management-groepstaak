@@ -1,0 +1,788 @@
+  -----------------------------------------------------------------------
+  Artificial project data analysis
+  -----------------------------------------------------------------------
+  Project Management – Option 2
+
+  -----------------------------------------------------------------------
+
+Priority rules and forward-backward improvement for resource-constrained project scheduling: an analysis on PSPLIB J30 with ProPy
+
+Yarne Nimmegeers
+
+Birthe Dillien (02306733)
+
+Arthur Peynsaert
+
+Artuur Neirynck
+
+Lukas Devleesschauwer
+
+Darius Dubrulle
+
+Academic year: 2026-2027
+
+Lecturer: prof. dr. Mario Vanhoucke
+
+Executive Summary
+
+When a project has limited people, machines or budget, planners usually rely on simple scheduling rules that build a plan in one pass. We tested the 26 rule combinations of ProPy Experiment 3 on 480 standard test projects (PSPLIB J30) for which the shortest possible duration is known, and investigated whether a cheap improvement step makes the plans shorter.
+
+How good are simple rules? The best rule (LFT with the parallel scheme) produces plans that are on average 5.7% longer than the best possible plan, the worst rule 22.8%, and no rule is best for every project. The main driver is resource scarcity: with ample resources every rule finds the best plan, with scarce resources all rules struggle. How many resource types an activity uses matters as well; the complexity of the activity network hardly matters.
+
+What does our improvement achieve? Forward-backward improvement (FBI) repeatedly pushes every activity as late as possible and then back as early as possible, so that idle periods disappear. It improves every rule, never makes a plan worse and removes more than half of the remaining distance to the best known plan, at a cost of only about 1.5 milliseconds per project. After FBI the choice of rule matters much less, and the ten best heuristics all use the parallel scheme. Applied to all 26 plans of a project and keeping the best, FBI halves the remaining deviation of the best of 26 (2.5% -> 1.2%) and finds the optimal plan for 67% of the projects, in less than 0.1 seconds per project. The exact model of Experiment 4 could not solve half of a sample of 12 projects within 10 minutes.
+
+Practical advice. Always add the improvement step: it is fast, easy to explain and pays off most for projects with scarce resources shared by many activities. If only one rule can be used, take LFT with the parallel scheme. For projects with ample resources a simple rule is good enough. A more compact plan contains less buffer, which deserves attention when durations are uncertain.
+
+Table of Contents
+
+Executive Summary 2
+
+1 Introduction and Dataset Selection 4
+
+  1.1 Context and Objective 4
+
+  1.2 Key Concepts 4
+
+  1.3 Selected Dataset 5
+
+  1.4 Suitability of the Dataset 5
+
+2 Research Question and Experimental Design 5
+
+  2.1 Research Question 5
+
+  2.2 Hypotheses 6
+
+  2.3 Experimental Setup 6
+
+  2.4 Assumptions 8
+
+3 Implementation 8
+
+  3.1 ProPy Components Used 8
+
+  3.2 Extensions and Modifications 8
+
+  3.3 Forward-Backward Improvement 9
+
+  3.4 Calculations and Validation 9
+
+4 Results and New Insights 9
+
+  4.1 Ranking of the Priority Rules 10
+
+  4.2 Effect of the Project Characteristics 11
+
+  4.3 Best Rule and SGS per Project Type 12
+
+  4.4 Cost of Scarcity versus Cost of the Rule 13
+
+  4.5 Forward-Backward Improvement on All 26 Heuristics 14
+
+  4.6 Forward-Backward Improvement versus the Optimum 17
+
+  4.7 Where Does FBI Help Most? 19
+
+  4.8 Quality versus Computation Time 21
+
+  4.9 Hypothesis Testing 21
+
+  4.10 Conclusions 22
+
+5 Discussion 22
+
+  5.1 Advantages and Disadvantages from a Management Perspective 22
+
+  5.2 Relation to Existing Knowledge 23
+
+  5.3 Limitations 23
+
+  5.4 A Side Finding: Tie-Breaking in the Serial SGS 23
+
+6 Improvements and Further Research 23
+
+Appendices 25
+
+References 26
+
+Introduction and Dataset Selection
+
+Context and Objective
+
+Every project consists of activities that must happen in a certain order and that need resources such as people or machines. When resources are limited, some activities have to wait until a resource becomes free. Finding the shortest schedule that respects both the precedence relations and the resource limits is the resource-constrained project scheduling problem (RCPSP). It is notoriously hard: for realistic projects, finding the guaranteed shortest schedule can take an enormous amount of computation.
+
+In practice, planners therefore rely on heuristics: fast rules that give a good, but not necessarily the best, schedule. ProPy Experiment 3 tests such heuristics in two steps. A priority rule decides in which order the activities are considered, and a schedule generation scheme (SGS) places them one by one as early as the resources allow. Combining 13 priority rules with two SGS types (serial and parallel) gives 26 heuristics. Their weakness is that they build the schedule in a single forward pass: once an activity is placed, it is never reconsidered, so the schedule often contains periods in which resources are idle.
+
+This report has two objectives. Part A measures how far the 26 heuristics stay from the known optimal project duration on a standard benchmark set, and how this depends on the characteristics of the project. Part B adds an improvement step on top of the heuristics, forward-backward improvement (FBI), which repeatedly shifts all activities as late and then as early as possible to squeeze idle time out of the schedule.
+
+Key Concepts
+
+-   Makespan: the total duration of the project, from the start of the first activity to the end of the last one. A shorter makespan is better.
+
+-   Serial versus parallel SGS: the serial SGS takes the activities one by one in priority order and puts each at its earliest feasible start (active schedules); the parallel SGS moves forward in time and at each decision point starts as many eligible activities as the resources allow (non-delay schedules).
+
+-   CPM lower bound: the project duration with unlimited resources. No schedule can be shorter, but with scarce resources it is often unreachable.
+
+-   Optimal makespan: the shortest possible makespan with the resource limits. For the J30 set it is published (file j30opt.sm).
+
+-   Best known (BK) solution: in the first FBI experiment (section 4.5), the shortest makespan found by any of the 65 method variants tested there (26 baselines, 26 with FBI and 13 parallel baselines with serial FBI). The optimum is never longer than BK, so the gap above BK is a lower bound on the gap above the optimum. BK equals the published optimum in 372 of the 480 projects.
+
+-   Gap or deviation: how far a schedule lies above a benchmark, in %. Differences between gaps are expressed in percentage points (pp).
+
+-   Project parameters: network complexity (NC) measures the number of precedence links per activity; resource factor (RF) measures how many of the four resource types an average activity uses; resource strength (RS) measures how ample the resources are. A low RS means scarce resources; at RS = 1.0 the resources never limit the schedule.
+
+Selected Dataset
+
+We used the J30 set of the PSPLIB library (Kolisch & Sprecher, 1997), obtained via www.or-as.be/research/data. It contains 480 projects with 30 activities (plus a dummy start and end) and four renewable resources, generated from 48 combinations of NC, RF and RS (table 1) with ten projects each. The files are named j30p_i, where p (1-48) is the parameter combination and i (1-10) the instance. The optimal makespans are published in j30opt.sm (Demeulemeester & Herroelen, 1997). We converted all files to the Patterson (.rcp) format that ProPy reads.
+
+  ------------------------------------------------------------------------------------------------------------------------
+  Parameter   Meaning                                                                          Values in J30
+  ----------- -------------------------------------------------------------------------------- ---------------------------
+  NC          Network complexity: average number of arcs (precedence relations) per activity   1.5 - 1.8 - 2.1
+
+  RF          Resource factor: average share of the 4 resource types used by an activity       0.25 - 0.50 - 0.75 - 1.00
+
+  RS          Resource strength: how ample the resources are (low = scarce)                    0.2 - 0.5 - 0.7 - 1.0
+  ------------------------------------------------------------------------------------------------------------------------
+
+Table 1: Project parameters of J30 (3 x 4 x 4 = 48 combinations x 10 projects)
+
+Suitability of the Dataset
+
+J30 fits the research question for three reasons. The three parameters are varied in a controlled, full factorial way, so their effects can be measured separately. The optimal makespans are known, which gives a fair benchmark instead of only the CPM bound. And 480 projects are enough for statistical statements, while each project is small enough to run all experiments on a laptop.
+
+Research Question and Experimental Design
+
+Research Question
+
+The central research question of this project is:
+
+  To what extent does the performance of the priority-rule heuristics of ProPy Experiment 3 depend on network complexity (NC), resource factor (RF) and resource strength (RS), and to what extent can an iterative forward-backward improvement step shorten their schedules, especially for the hardest projects?
+
+Part A of the question is descriptive, part B is design-oriented. We split it into the following sub-questions.
+
+Part A - the existing priority rules
+
+-   A1. How large is the average deviation of each rule/SGS combination from the optimal makespan, and for how many projects does each one find the optimum?
+
+-   A2. Which project parameter (NC, RF or RS) has the largest influence on that deviation?
+
+-   A3. Do the best rule and the best SGS change depending on the parameter values?
+
+-   A4. How much of the extension of the project beyond its CPM duration is caused by resource scarcity itself (unavoidable), and how much by the choice of the rule (avoidable)?
+
+Part B - forward-backward improvement
+
+-   B1. How much shorter do the schedules of the 26 heuristics become with FBI, and how much extra computation time does that cost?
+
+-   B2. Do all priority rules and both SGSs benefit equally, or do some gain more than others?
+
+-   B3. Applied to the best of the 26 schedules of a project, how much of the remaining gap to the optimum does FBI close?
+
+-   B4. How do the project characteristics influence the size of the improvement, and what does this mean for a project manager?
+
+Hypotheses
+
+The hypotheses follow from the definitions of the parameters. With a low RS more activities compete for the same resources, so the order chosen by a rule matters more (H1); a high RF creates more resource conflicts (H2); NC only changes the network and should matter less (H3); and at RS = 1.0 the resources never bind (H4). H5 and H6 are the matching expectations for FBI.
+
+  -------------------------------------------------------------------------------
+  #       Hypothesis
+  ------- -----------------------------------------------------------------------
+  H1      The lower RS, the larger the deviation of all rules from the optimum.
+
+  H2      A higher RF increases the deviation.
+
+  H3      NC has less influence than RS and RF.
+
+  H4      At RS = 1.0, every rule finds the optimal makespan.
+
+  H5      FBI reduces the deviation most at low RS.
+
+  H6      At high RS, FBI yields almost nothing.
+  -------------------------------------------------------------------------------
+
+Table 2: Hypotheses
+
+Experimental Setup
+
+We used a full factorial design: each of the 480 projects is scheduled with all 26 heuristics (13 priority rules x 2 SGSs), giving 12,480 baseline schedules. The rules fall into four groups: activity rules (SPT, LPT), network rules (MIS, MTS, LNRJ, GRPW), CPM-based rules (EST, EFT, LST, LFT, MSLK) and resource rules (GRWC, GCRWC).
+
+Every baseline schedule was then improved with FBI, once with the serial and once with the parallel SGS (24,960 FBI runs), and all computation times were measured in this single run. The first FBI experiment (section 4.5) reports FBI with the same SGS as the baseline, plus serial FBI on the parallel baselines. The second (section 4.6) starts from the best of the 26 schedules of each project, with the serial SGS (our improvement) and the parallel SGS (control), and also applies FBI to all 26 schedules with the best result kept. Table 3 summarises the setup.
+
+  ---------------------------------------------------------------------------------------------------------------------------------
+  Item                 Value
+  -------------------- ------------------------------------------------------------------------------------------------------------
+  Dataset              PSPLIB J30 (Kolisch & Sprecher, 1997), optima from j30opt.sm
+
+  Number of projects   480 = 48 parameter combinations x 10 projects
+
+  Project size         30 activities (+ 2 dummies), 4 renewable resources
+
+  Parameter levels     NC: 1.5, 1.8, 2.1 - RF: 0.25, 0.5, 0.75, 1.0 - RS: 0.2, 0.5, 0.7, 1.0
+
+  Heuristics           13 priority rules x 2 SGS = 26 baseline heuristics (ProPy code with a fixed tie-break)
+
+  FBI runs             Serial and parallel FBI on all 12,480 baseline schedules (24,960 runs, one batch run)
+
+  FBI experiment 1     FBI with the same SGS on all 12,480 baselines, plus serial FBI on the 6,240 parallel baselines
+
+  FBI experiment 2     Serial and parallel FBI on the best-of-26 schedule per project, and on all 26 schedules with the best kept
+
+  Exact model          Experiment 4 (integer programming) timed on a sample of 12 projects, time limit 10 minutes
+  ---------------------------------------------------------------------------------------------------------------------------------
+
+Table 3: Overview of the experimental setup
+
+The heuristics are compared with the following performance measures:
+
+-   Deviation from the optimum (%) = (makespan - optimal makespan) / optimal makespan x 100.
+
+-   Gap above the CPM bound (%) and gap above the best known solution (%), defined in the same way.
+
+-   % projects optimal (or % equal to BK or CPM): the share of projects where the makespan equals that benchmark.
+
+-   Average rank: per project the 26 combinations are ranked on makespan (1 = best, ties get the average rank), then averaged over the projects.
+
+-   Best-of-26: per project the shortest makespan over all 26 combinations, the benchmark for "choose the best rule afterwards".
+
+-   Share of runs improved by FBI, the number of FBI iterations (backward-forward cycles, including the last one without improvement), and the computation time per project.
+
+-   Decomposition (section 4.4): the makespan beyond the CPM duration, split into a part caused by scarcity and a part caused by the rule.
+
+In part A, the 120 projects with RS = 1.0 are reported separately: the resources never bind there and every heuristic is optimal, so including them would make every rule look better. Unless stated otherwise, comparisons with the optimum use the remaining 360 projects and the first FBI experiment uses all 480 projects. As effect size we report eta squared, the share of the variance in the deviation explained by one parameter.
+
+Assumptions
+
+-   Deterministic activity durations, known in advance.
+
+-   No pre-emption: an activity that has started runs until it finishes.
+
+-   Four renewable resources with a constant availability over time.
+
+-   The published optima in j30opt.sm are correct. As a check, for every project and every rule we verified that CPM duration <= optimum <= rule makespan, and no FBI schedule was shorter than the optimum.
+
+-   Ties in priority are broken by the lowest activity number, which makes every experiment deterministic (section 5.4).
+
+Implementation
+
+ProPy Components Used
+
+ProPy (Vanhoucke) provides the building blocks for scheduling a single project:
+
+-   Experiment 3 (my_Experiment3_heuristic.py, my_RCP_Scheduler.py): reading a project in Patterson (.rcp) format, the CPM schedule, the 13 priority rules (create_priority_list) and the serial and parallel SGS (serial_sgs, parallel_sgs).
+
+-   Experiment 4 (my_Experiment4_optimal.py): an exact integer programming model (PuLP/CBC). The optima themselves come from j30opt.sm; we only timed the model on a sample of 12 J30 projects (section 4.8).
+
+-   Backward SGS: backward versions of both schemes (backward_serial_sgs, backward_parallel_sgs). ProPy's parallel SGS already performs one backward pass, but discards the result and returns the original makespan; our FBI turns this into a full iterative improvement.
+
+ProPy works on one project at a time, reads only the .rcp format, and compares a schedule only with the CPM duration, not with the optimum.
+
+Extensions and Modifications
+
+1.  Conversion PSPLIB .sm -> .rcp (convert_sm_to_rcp.py), so that ProPy can read all 480 J30 files unchanged.
+
+2.  Batch experiment over all 480 projects (my_Experiment3_j30_study.py): CPM duration and makespan of the 26 heuristics, stored in j30_all_results.csv (12,480 rows).
+
+3.  Deterministic tie-break: in ProPy's serial SGS, ties in priority were broken by the internal order in which Python stores the activity names, which can change between runs (9.2% of the serial results differed between two identical runs, section 5.4). We changed build_sorted_activities_by_successors and build_sorted_activities_by_predecessors in my_RCP_Scheduler.py so that the activity with the lowest number is chosen, which makes all results reproducible.
+
+4.  Link with the parameters and the optimum (my_Experiment3_j30_analysis.py): NC, RF and RS are derived from p in the file name j30p_i (p 1-16: NC 1.5, 17-32: NC 1.8, 33-48: NC 2.1; within each block RF steps every 4 values and RS cycles 0.2, 0.5, 0.7, 1.0), checked by recomputing NC and RF from the .sm files. The optima are read from j30opt.sm.
+
+5.  Forward-backward improvement, built on top of ProPy's own SGS functions (section 3.3): the FBI loop in my_Experiment3_j30_fbi.py, the run over all 26 heuristics in my_Experiment3_j30_fbi_all26.py, and the analyses in my_Experiment3_j30_fbi_analysis.py and my_Experiment3_j30_fbi_all26_analysis.py. The only changes to ProPy's own modules are the deterministic tie-break above and an option to save figures (save_path, save_figure in my_CPM_Scheduler.py); FBI itself does not change ProPy.
+
+6.  Timing of the exact model of Experiment 4 on a sample (my_Experiment4_j30_sample_timing.py).
+
+7.  Automatic tables and figures generated by the analysis scripts (appendix 1).
+
+Forward-Backward Improvement
+
+A single forward pass leaves idle periods because early decisions are never revisited. FBI, known as iterative forward-backward scheduling (Li & Willis, 1992) or justification (Valls, Ballestin & Quintanilla, 2005), repairs this. Starting from a feasible schedule S, one iteration consists of:
+
+1.  Backward pass (shift right). With the project end fixed, every activity is planned as late as possible with the backward SGS, in order of decreasing finish time in S.
+
+2.  Forward pass (shift left). Every activity is planned as early as possible again, in order of increasing start time in the backward schedule. Because this order differs from the original priority list, the activities often fit together more tightly.
+
+3.  Repeat as long as the new schedule is shorter; otherwise stop and return the best schedule found.
+
+It works like packing a suitcase: push everything to one side and then back, and the items settle into the empty spaces.
+
+With the serial SGS a pass can never lengthen the schedule. With the parallel SGS it occasionally can, so the parallel variant keeps the best schedule seen so far and only accepts strictly shorter ones. FBI therefore never ends worse than the baseline, and it costs only a few extra SGS passes per project.
+
+Calculations and Validation
+
+The parameter values attached to each project matched those recomputed from the project data for all 480 projects, and all projects with RS = 1.0 reach the CPM bound, as expected. All 37,440 schedules of the FBI run (12,480 baselines and 24,960 FBI schedules) passed an independent check of durations, precedences, resource use per time unit and makespan, written without any ProPy scheduling code (check_schedule in my_Experiment3_j30_fbi_all26.py). The best-of-26 results of section 4.6 were also reproduced exactly by a separate script (my_Experiment3_j30_fbi.py). The significance of the improvement was tested with a Wilcoxon signed-rank test (section 4.9).
+
+Results and New Insights
+
+Sections 4.1 to 4.4 cover part A (the existing priority rules compared with the optimum), sections 4.5 to 4.8 part B (forward-backward improvement). Section 4.9 tests the hypotheses.
+
+Ranking of the Priority Rules
+
+  ------------------------------------------------------------------------------------------------------------------
+  Rule                         SGS         Avg. deviation from optimum (%)   % projects optimal   Avg. rank (1-26)
+  ---------------------------- ----------- --------------------------------- -------------------- ------------------
+  LFT                          Parallel    5.69                              23.9                 7.34
+
+  LST                          Parallel    6.07                              25.0                 7.70
+
+  LST                          Serial      6.56                              35.0                 7.99
+
+  MTS                          Parallel    6.87                              18.6                 8.88
+
+  LFT                          Serial      7.44                              33.3                 9.05
+
+  MTS                          Serial      8.74                              25.8                 10.66
+
+  MSLK                         Parallel    8.91                              22.8                 10.73
+
+  LNRJ                         Parallel    9.15                              16.4                 11.47
+
+  MIS                          Parallel    9.90                              13.3                 12.14
+
+  GRPW                         Parallel    10.52                             16.4                 12.63
+
+  EST                          Parallel    10.61                             9.7                  13.16
+
+  GCRWC                        Parallel    11.19                             12.8                 13.35
+
+  EFT                          Parallel    11.32                             8.3                  14.20
+
+  EST                          Serial      11.99                             8.1                  14.65
+
+  GRWC                         Parallel    12.28                             10.8                 14.67
+
+  MSLK                         Serial      12.66                             21.7                 14.25
+
+  MIS                          Serial      12.79                             14.4                 14.75
+
+  LPT                          Parallel    13.32                             11.9                 15.27
+
+  SPT                          Parallel    13.39                             8.9                  16.11
+
+  GRPW                         Serial      13.75                             17.2                 15.18
+
+  LNRJ                         Serial      14.25                             16.9                 16.06
+
+  GCRWC                        Serial      14.29                             12.5                 15.90
+
+  EFT                          Serial      15.44                             4.2                  18.23
+
+  GRWC                         Serial      15.85                             11.9                 17.26
+
+  LPT                          Serial      16.45                             10.3                 17.86
+
+  SPT                          Serial      22.80                             4.7                  21.52
+
+  Best of the 26 per project               2.47                              51.9                 -
+  ------------------------------------------------------------------------------------------------------------------
+
+Table 4: Performance of the 26 rule/SGS combinations (360 projects with RS < 1.0)
+
+Over all 480 projects (incl. RS = 1.0) the best rule, LFT-Parallel, deviates 4.27% on average.
+
+LFT with the parallel SGS is the best single heuristic: 5.69% above the optimum on average, with the best average rank (7.3 of 26). The top five consists of rules that look ahead in the network (LFT, LST, MTS) and favour activities with little room to slip. SPT with the serial SGS is worst (22.8%), and the rules that look at resource use (GRWC, GCRWC) only reach the middle and lower part of the ranking.
+
+The parallel SGS gives a lower average deviation for all 13 rules (9.9% vs. 13.3%), but the serial SGS more often finds the exact optimum (LST-Serial 35% vs. LST-Parallel 25%). This matches Kolisch (1996): the serial SGS searches active schedules, which always include an optimum, but produces more outliers; the parallel SGS searches non-delay schedules, which are more robust on average.
+
+No single rule dominates: even the best rule can be 27.6% off for an individual project. Choosing the best of the 26 heuristics per project lowers the average deviation from 5.69% to 2.47% and raises the share of optimal projects from 23.9% to 51.9%.
+
+Effect of the Project Characteristics
+
+[Figure: Summary_Files/Experiment_3_j30_study/analysis/fig1_deviation_per_parameter.png]
+
+Figure 1: Average deviation from the optimum per RS, RF and NC, for the best single rule (LFT-Parallel), the average over the 26 combinations, and the best of the 26 per project. RS panel: all 480 projects; RF and NC panels: 360 projects with RS < 1.0.
+
+[Figure: Summary_Files/Experiment_3_j30_study/analysis/fig2_heatmap_rf_rs.png]
+
+Figure 2: Heatmap RF x RS of the average deviation from the optimum of the best rule (LFT-Parallel). Each cell holds 30 projects (3 NC values x 10 projects).
+
+  -----------------------------------------------------------------------------
+  Parameter   Series     Level 1    Level 2    Level 3    Level 4    eta²
+  ----------- ---------- ---------- ---------- ---------- ---------- ----------
+  RS          levels     0.2        0.5        0.7        1.0
+
+  RS          LFT-P      9.13       4.75       3.19       0.00       0.40
+
+  RS          avg. 26    16.99      11.04      6.84       0.00       0.67
+
+  RF          levels     0.25       0.50       0.75       1.00
+
+  RF          LFT-P      2.50       6.35       7.04       6.86       0.13
+
+  RF          avg. 26    6.94       11.82      13.81      13.93      0.19
+
+  NC          levels     1.5        1.8        2.1
+
+  NC          LFT-P      6.34       5.74       4.98                  0.01
+
+  NC          avg. 26    12.62      11.65      10.61                 0.02
+  -----------------------------------------------------------------------------
+
+Table 5: Average deviation from the optimum (%) per parameter level
+
+RS over all 480 projects; RF and NC over the 360 projects with RS < 1.0. Within RS < 1.0 only, eta² of RS is 0.23 for LFT-P and 0.40 for the average of the 26, still clearly the largest.
+
+Resource strength has by far the largest effect (H1). For the best rule the deviation falls from 9.1% at RS 0.2 to 4.8%, 3.2% and 0% at RS 0.5, 0.7 and 1.0; RS alone explains 40-67% of the variance. The heatmap shows the same pattern in every RF row.
+
+The resource factor matters too, but not linearly (H2). The deviation of the best rule rises from 2.5% (RF 0.25) to 6.4% (RF 0.50) and then levels off (7.0%, 6.9%). RF matters most when resources are scarce: at RS 0.2 the deviation rises from 4.1% (RF 0.25) to 10-12% (RF >= 0.5).
+
+Network complexity hardly matters (H3). NC explains only 1-2% of the variance, and denser networks even give a slightly lower deviation (6.3% -> 5.0%), probably because more precedence relations leave a rule fewer wrong choices.
+
+At RS = 1.0 every rule is optimal (H4). On all 120 projects with RS = 1.0 every heuristic reaches the optimum, which equals the CPM duration: the resources never bind.
+
+Best Rule and SGS per Project Type
+
+  -------------------------------------------------------------------------------------------------------------------------------------------------
+  RS     Best rule + SGS (runner-up)   Avg. deviation (%) best (runner-up)   Serial vs. parallel (avg. of 13 rules)
+  ------ ----------------------------- ------------------------------------- ----------------------------------------------------------------------
+  0.2    LFT-Parallel (MTS-Parallel)   9.13 (10.21)                          19.18 vs. 14.80 -> parallel better
+
+  0.5    LST-Parallel (LFT-Parallel)   4.51 (4.75)                           12.90 vs. 9.18 -> parallel better
+
+  0.7    LST-Serial (LFT-Serial)       1.99 (2.66)                           7.85 vs. 5.84 -> parallel better on average, but best rule is serial
+
+  1.0    all 26 combinations           0.00                                  no difference
+  -------------------------------------------------------------------------------------------------------------------------------------------------
+
+Table 6: Best rule per RS value (deviation from the optimum)
+
+Best of the 26 per project: 4.95% (20.0% optimal) at RS 0.2, 1.97% (50.8%) at RS 0.5, 0.48% (85.0%) at RS 0.7.
+
+The best rule always comes from the latest-time family (LFT, LST), but the best SGS shifts: with scarce resources (RS 0.2 and 0.5) a parallel variant wins, with fairly ample resources (RS 0.7) LST-Serial is best (2.0% vs. 3.2% for LFT-Parallel). Averaged over all 13 rules the parallel SGS stays better at every RS level, so only the strongest rules profit from the larger search space of the serial SGS. This is in line with Kolisch (1996), who finds that neither scheme dominates in general.
+
+NC does not change the winner. For a project manager this means that RS, and to a lesser extent RF, is enough to choose a rule: LFT-Parallel when resources are scarce, LST-Serial when they are fairly ample.
+
+Cost of Scarcity versus Cost of the Rule
+
+  -------------------------------------------------------------------------------------------------------------
+  RS         CPM -> optimum (scarcity, % of CPM)   Optimum -> LFT-P (rule, % of CPM)   Total       Share rule
+  ---------- ------------------------------------- ----------------------------------- ----------- ------------
+  0.2        44.0                                  13.7                                57.7        24%
+
+  0.5        7.0                                   5.1                                 12.1        42%
+
+  0.7        2.5                                   3.3                                 5.8         57%
+
+  1.0        0.0                                   0.0                                 0.0         -
+
+  < 1.0      17.8                                  7.4                                 25.2        29%
+  -------------------------------------------------------------------------------------------------------------
+
+Table 7: Decomposition of the makespan beyond the CPM duration (LFT-Parallel)
+
+For the average rule instead of LFT-P, the rule part is 25.0%, 11.8% and 7.0% of the CPM duration at RS 0.2, 0.5 and 0.7.
+
+The makespan beyond the CPM duration has two parts: from the CPM duration to the optimum, caused by scarcity itself and unavoidable, and from the optimum to the makespan of the rule, caused by the rule and avoidable. Both are expressed as % of the CPM duration so that they add up (table 7).
+
+At RS 0.2 even the optimal schedule is on average 44% longer than the CPM plan, so a plan that ignores resources is far too optimistic; the best rule adds another 13.7%. As resources become more ample, the unavoidable part shrinks much faster than the rule part. Over all projects with RS < 1.0, 29% of the extension is caused by the rule and 71% by scarcity. The largest absolute gain from a better method is therefore possible at low RS, which motivates H5 and part B.
+
+Forward-Backward Improvement on All 26 Heuristics
+
+Table 8 summarises the first FBI experiment over all 480 projects. The multi-pass rows run all 26 heuristics and keep the best result, a more expensive reference point.
+
+  --------------------------------------------------------------------------------------------------
+  Method                                    Gap CPM %   Gap BK %   = BK %   = CPM %   ms / project
+  ----------------------------------------- ----------- ---------- -------- --------- --------------
+  Baseline, serial (avg. 13 rules)          25.90       9.17       37.7     32.5      1.26
+
+  FBI, serial (avg. 13 rules)               19.75       4.05       52.3     40.5      2.87
+
+  Baseline, parallel (avg. 13 rules)        22.76       6.67       37.0     30.8      1.36
+
+  FBI, parallel (avg. 13 rules)             18.01       2.88       49.7     35.3      2.71
+
+  Parallel baseline + FBI with serial SGS   18.10       2.74       58.2     41.6      2.96
+
+  Best single rule: LFT parallel            18.89       3.52       44.2     34.6      1.33
+
+  LFT parallel + FBI                        17.41       2.43       50.2     35.4      2.52
+
+  LFT serial                                20.81       4.81       50.4     40.2      1.28
+
+  LFT serial + FBI                          18.59       3.16       55.0     42.1      2.65
+
+  Multi-pass: best of 26 baselines          15.94       1.13       69.2     43.5      34.02
+
+  Multi-pass: best of 26 FBI                14.57       0.15       93.1     44.6      72.54
+  --------------------------------------------------------------------------------------------------
+
+Table 8: Overall results of FBI on the 26 heuristics (480 projects)
+
+FBI reduces the gap above the CPM bound by about 6 percentage points for the serial SGS (25.9% -> 19.8%) and about 5 for the parallel SGS (22.8% -> 18.0%). Against the best known solution the gap drops from 9.2% to 4.1% (serial) and from 6.7% to 2.9% (parallel): FBI removes more than half of the distance between a single heuristic and the best known schedule. The gap above CPM stays well above zero because the CPM bound ignores resources (section 4.4).
+
+The cost is very small: about 1.4 to 1.6 ms extra per project. LFT parallel with FBI (2.5 ms, 2.4% above BK) closes part of the distance to running all 26 baselines (34 ms, 1.1%) at less than a tenth of the cost. Using the serial SGS during FBI on the parallel baselines gives about the same gap above CPM as parallel FBI (18.1% vs. 18.0%), but reaches BK more often (58.2% vs. 49.7%): per run it gives the shorter schedule in 1,629 of the 6,240 runs, parallel FBI in 1,124. This is consistent with section 4.6, where serial FBI also beats parallel FBI on the best-of-26 schedule.
+
+Every heuristic improves (appendix table A1). FBI shortens the schedule in 46% of all runs, by 8.2% on average when it does, and never makes a schedule longer. It converges quickly: 97% of the runs stop after one or two iterations (at most five), so nearly all of the gain comes from the first cycle.
+
+[Figure: Summary_Files/Experiment_3_j30_study/fbi_all26/fig3_base_gap_vs_reduction.png]
+
+Figure 3: Baseline gap above CPM versus the reduction achieved by FBI, per heuristic.
+
+Weak rules gain the most. Baseline gap and FBI reduction are strongly correlated (r = 0.96, figure 3): SPT serial improves by 13.2 percentage points, LFT parallel by only 1.5. A good rule already leaves few holes, a weak rule leaves many.
+
+After FBI the choice of rule matters much less, but the choice of SGS still matters. The difference between the best and the worst heuristic shrinks from 15.3 to 3.9 percentage points, and the ten best heuristics after FBI all use the parallel SGS. The top three (LFT, LST and MTS with the parallel SGS) keep their positions.
+
+Forward-Backward Improvement versus the Optimum
+
+The second experiment starts from the strongest baseline of part A, the best of the 26 schedules per project, and compares with the exact optimum. Serial FBI (our improvement) is compared with parallel FBI (control); as an extra variant, FBI is applied to all 26 schedules and the best result is kept.
+
+  ------------------------------------------------------------------------------------------------------------------------------
+  Method                              Avg. deviation from optimum (%)   % projects optimal   Avg. computation time per project
+  ----------------------------------- --------------------------------- -------------------- -----------------------------------
+  Best single rule (LFT-Parallel)     5.69                              23.9                 1.3 ms
+
+  Best of 26 combinations             2.47                              51.9                 34.3 ms
+
+  + FBI serial (our improvement)      1.98                              57.2                 35.5 ms
+
+  + FBI parallel (control)            2.09                              54.2                 35.3 ms
+
+  FBI serial on all 26, best kept     1.17                              67.2                 81.7 ms
+
+  FBI parallel on all 26, best kept   1.24                              60.3                 76.0 ms
+
+  Optimum (j30opt.sm)                 0                                 100                  > 600 s for 6 of 12 sample projects (section 4.8)
+  ------------------------------------------------------------------------------------------------------------------------------
+
+Table 9: Step-by-step improvement compared with the optimum (360 projects with RS < 1.0)
+
+Times are cumulative (building the 26 schedules plus FBI) and come from the same run as table 8. Over all 480 projects: 4.27% / 1.85% / 1.48% / 1.57% / 0.88% / 0.93%.
+
+Most of the step from the best single rule (5.69%) towards the optimum is already made by choosing the best of the 26 heuristics (2.47%). Serial FBI then lowers the deviation further to 1.98% and raises the share of optimal projects from 51.9% to 57.2%, for about 1 ms extra per project. It improves 63 of the 360 projects and never makes a schedule worse.
+
+The parallel control does worse (2.09%, 54.2% optimal, 41 projects improved). Not one serial pass lengthened a schedule, whereas parallel passes did so at least once in 262 of the 360 projects, which confirms the need for the acceptance check of section 3.3.
+
+The largest gain comes from applying serial FBI to all 26 schedules and keeping the best: the deviation halves again (2.47% -> 1.17%) and 67.2% of the projects are solved to optimality, at about 0.08 s per project. A schedule that was not the best of the 26 can become the best after FBI.
+
+Where Does FBI Help Most?
+
+  ---------------------------------------------------------------------------------
+  Parameter   Level          Base gap %   FBI gap %   Reduction (pp)   Improved %
+  ----------- -------------- ------------ ----------- ---------------- ------------
+  RS          0.2 (scarce)   69.03        58.64       10.39            69.5
+
+  RS          0.5            18.78        11.99       6.80             62.4
+
+  RS          0.7            9.53         4.90        4.63             50.4
+
+  RS          1.0 (ample)    0.00         0.00        0.00             0.0
+
+  RF          0.25           11.50        8.36        3.14             27.0
+
+  RF          0.5            23.51        18.49       5.02             43.8
+
+  RF          0.75           29.50        22.79       6.71             53.6
+
+  RF          1.0            32.82        25.87       6.95             57.9
+
+  NC          1.5            24.25        18.50       5.76             45.7
+
+  NC          1.8            25.14        19.59       5.56             44.9
+
+  NC          2.1            23.61        18.56       5.05             46.1
+  ---------------------------------------------------------------------------------
+
+Table 10: Gap above CPM per parameter level, before and after FBI (all 26 heuristics, 480 projects)
+
+Resource strength is the most important factor. At RS 0.2 FBI improves seven out of ten runs and reduces the gap by 10.4 percentage points; at RS 1.0 there is nothing to improve. RF matters too (3.1 pp at RF 0.25 to 7.0 pp at RF 1.0), NC hardly (5.1-5.8 pp). Figure 4 combines RS and RF: FBI helps most (12.8 pp) where resources are scarce and shared by many activities (RS 0.2, RF 0.75). In relative terms the effect is largest at moderate scarcity: at RS 0.7 the gap above CPM roughly halves (9.5% -> 4.9%).
+
+[Figure: Summary_Files/Experiment_3_j30_study/fbi_all26/fig4_reduction_heatmap_rs_rf.png]
+
+Figure 4: Gap reduction by FBI (percentage points) for each combination of resource strength and resource factor, averaged over the 26 heuristics.
+
+Table 11 shows the same picture for FBI on the best-of-26 schedule, compared with the optimum.
+
+  -----------------------------------------------------------------------------------------------------------------
+  Group     Best of 26   FBI serial   FBI parallel   Gain serial / parallel (pp)   % improved (serial / parallel)
+  --------- ------------ ------------ -------------- ----------------------------- --------------------------------
+  RS 0.2    4.95         4.12         4.06           0.82 / 0.89                   29.2 / 25.8
+
+  RS 0.5    1.97         1.44         1.77           0.53 / 0.20                   17.5 / 6.7
+
+  RS 0.7    0.48         0.36         0.45           0.12 / 0.03                   5.8 / 1.7
+
+  RS 1.0    0.00         0.00         0.00           0.00 / 0.00                   0 / 0
+
+  RF 0.25   0.31         0.15         0.29           0.16 / 0.02                   4.4 / 1.1
+
+  RF 0.50   2.37         1.80         2.15           0.57 / 0.22                   21.1 / 5.6
+
+  RF 0.75   2.99         2.64         2.55           0.36 / 0.44                   13.3 / 12.2
+
+  RF 1.00   4.19         3.32         3.37           0.88 / 0.83                   31.1 / 26.7
+  -----------------------------------------------------------------------------------------------------------------
+
+Table 11: FBI on the best-of-26 schedule: deviation from the optimum (%) and share of projects improved
+
+The gain of serial FBI is largest at RS 0.2 (0.82 pp, 29% of the projects improved) and falls to 0.12 pp at RS 0.7. By RF it is lowest at 0.25 (0.16 pp) and highest at 1.0 (0.88 pp), although not strictly increasing. FBI therefore helps where part A found the largest avoidable gap, but a gap remains: at RS 0.2 the deviation is still 4.1%. The parallel control gains slightly more at RS 0.2 and RF 0.75, but the serial variant is clearly better at moderate scarcity (RS 0.5: 0.53 vs. 0.20 pp).
+
+Quality versus Computation Time
+
+[Figure: Summary_Files/Experiment_3_j30_study/fbi_all26/fig5_quality_vs_time.png]
+
+Figure 5: Schedule quality (gap above CPM) versus computation time per project (log scale). FBI moves every heuristic down (better) at the cost of a small step to the right (slower).
+
+All heuristic variants stay in the millisecond range: even serial FBI on all 26 schedules takes about 0.08 s per project, while the multi-pass approaches cost much more time for a relatively small extra gain (figure 5).
+
+The exact model of Experiment 4 is of a different order. On a sample of 12 projects (one per RF x RS cell with RS < 1.0; NC 1.5, instance 1) with a time limit of 10 minutes, it solved 6 projects in 0.5-3.1 s. These were exactly the projects where the best of the 26 heuristics was already optimal. On the other 6 it reached the time limit without a result; on these, serial FBI on all 26 schedules found the optimal makespan in 5, in well under a second. The slowness is a property of this basic time-indexed model with the free CBC solver, not of exact methods in general: the branch-and-bound procedure that produced the J30 optima (Demeulemeester & Herroelen, 1997) is much faster.
+
+Hypothesis Testing
+
+A Wilcoxon signed-rank test on the paired makespans before and after FBI gives p < 10⁻²⁰ for the serial SGS (6,240 pairs), the parallel SGS (6,240 pairs) and LFT parallel on its own (480 pairs): the improvement is statistically significant. Table 12 summarises the hypotheses.
+
+  ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+  #     Result                Evidence
+  ----- --------------------- --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+  H1    Confirmed             Deviation of the best rule falls from 9.1% (RS 0.2) to 0% (RS 1.0); RS explains 40-67% of the variance (section 4.2).
+
+  H2    Largely confirmed     Deviation rises from 2.5% (RF 0.25) to 6.4% (RF 0.5), then levels off (7.0%, 6.9%); strongest at low RS.
+
+  H3    Confirmed             NC explains only 1-2% of the variance; the small effect is even slightly favourable for dense networks.
+
+  H4    Confirmed             All 26 combinations are optimal on all 120 projects with RS = 1.0, and the optimum equals the CPM duration.
+
+  H5    Confirmed             Gain of FBI on the 26 heuristics: 10.4 pp at RS 0.2 vs. 4.6 pp at RS 0.7; serial FBI on best of 26: 0.82 pp at RS 0.2 vs. 0.12 at RS 0.7.
+
+  H6    Partially confirmed   In absolute terms yes: at RS 0.7 FBI adds only 0.12 pp to the best of 26, and at RS 1.0 there is nothing to improve. In relative terms no: on the 26 heuristics the gap above CPM roughly halves at RS 0.7 (9.5% -> 4.9%).
+  ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+Table 12: Overview of the hypotheses
+
+Conclusions
+
+Part A. The performance of priority rules depends strongly on RS, moderately on RF and hardly on NC. The best rule, LFT-Parallel, stays 5.7% above the optimum where resources bind, the weakest, SPT-Serial, 22.8%. Choosing the best of the 26 heuristics per project lowers this to 2.5%. With scarce resources most of the extension beyond the CPM plan is unavoidable, but the rule still adds 14-25% of the CPM duration.
+
+Part B. FBI shortens the schedule of every heuristic and removes more than half of the gap to the best known solution for about 1.5 ms per project. Weak rules gain the most, so after FBI the choice of rule matters much less, while the parallel SGS keeps the lead: the ten best heuristics after FBI are all parallel. On the best-of-26 schedule it lowers the deviation from the optimum from 2.47% to 1.98%, and applied to all 26 schedules to 1.17%, in less than 0.1 s per project. The gain is largest where resources are scarce and shared, exactly where part A found the largest avoidable gap.
+
+Discussion
+
+Advantages and Disadvantages from a Management Perspective
+
+Advantages. FBI delivers shorter projects at almost no cost: a few milliseconds give schedules that are on average about 4% shorter than those of a single-pass heuristic, roughly four days on a project of 100 working days with the same resources. It makes planning robust against a poor choice of rule, since after FBI all rules lie within about 4 percentage points of each other. RS and RF can be assessed before planning and tell a manager whether a simple rule suffices or a better method pays off. Finally, "push everything right, then back left" is easy to explain and to add to existing planning tools.
+
+This leads to a practical recommendation: always apply FBI; use LFT with the parallel SGS when only one heuristic can be run; when time allows, run all 26 heuristics with FBI and keep the best.
+
+Disadvantages. A more compact schedule contains less slack, so delays are harder to absorb, which links to the risk analysis of Experiments 6 and 8. FBI can also shift non-critical activities to a later start, which affects cash flows and staff planning. And FBI remains a heuristic: with very scarce resources a gap of about 4% to the optimum remains, which in real projects can still mean a lot of time and money.
+
+Relation to Existing Knowledge
+
+Our findings match the literature. Kolisch (1996) showed that neither SGS dominates and that the serial scheme can reach optima the parallel one cannot, the trade-off we see in table 4. Kolisch & Hartmann (2006) found LFT, LST and the parallel SGS among the best single-pass methods for J30 [TO CHECK: this ranking may rather come from Kolisch (1996), "Efficient priority rules for the resource-constrained project scheduling problem"; verify in the paper], and Valls et al. (2005) showed that justification improves practically every heuristic. Our contribution is applying FBI systematically to all 26 ProPy heuristics, comparing with the exact optimum, and showing how the gain depends on rule quality and project characteristics.
+
+Limitations
+
+J30 contains small artificial projects (30 activities) with known durations and constant resource availability; larger sets (J60, J120) and uncertain durations could give different results. The first FBI experiment compares with the best known solution, which only gives a lower bound on the distance to the optimum. Computation times were measured in Python on one laptop; all heuristic times come from one run, while the exact model was timed separately on a small sample.
+
+A Side Finding: Tie-Breaking in the Serial SGS
+
+The deterministic tie-break of section 3.2 came from a side finding: when two activities have the same priority, ProPy's serial SGS broke the tie by the internal order in which Python stores the activity names, which can change between runs. For project j3010_1 with MIS and the serial SGS the makespan varied between 50 and 54 over our runs, while the fixed tie-break gives 46; across two identical runs 575 of the 6,240 serial results (9.2%) differed, while the parallel SGS was not affected. Since tie-breaking alone causes differences of more than 8%, a smarter tie-breaking rule could be another cheap improvement.
+
+Improvements and Further Research
+
+-   Larger projects: repeat the study on J60 and J120, where exact methods are no longer practical and good heuristics matter even more.
+
+-   Uncertain durations: test with the Monte Carlo simulations of Experiments 6 and 8 whether the reduced slack leads to more delays.
+
+-   Random sampling and metaheuristics: improve many randomised priority lists with FBI, or embed FBI in a genetic algorithm.
+
+-   Adaptive rule selection: choose rule and SGS automatically from RS and RF (LFT-Parallel when scarce, LST-Serial when fairly ample).
+
+-   Smarter tie-breaking: use a secondary priority rule instead of the activity number (section 5.4).
+
+Appendices
+
+1.  Scripts and output files: convert_sm_to_rcp.py (conversion .sm -> .rcp); Python_Experiments/my_Experiment3_j30_study.py (batch run of the 26 heuristics, output j30_all_results.csv); my_Experiment3_j30_analysis.py (link with parameters and optima, part A tables and figures, output in Summary_Files/Experiment_3_j30_study/analysis/); my_Experiment3_j30_fbi_all26.py and my_Experiment3_j30_fbi_all26_analysis.py (serial and parallel FBI on all 26 heuristics, feasibility check, BK, Wilcoxon test, tables 8-10 and A1, figures 3-5; output in Summary_Files/Experiment_3_j30_study/fbi_all26/); my_Experiment3_j30_fbi.py and my_Experiment3_j30_fbi_analysis.py (FBI loop and best-of-26 analysis, table 11; output in Summary_Files/Experiment_3_j30_study/fbi/); my_Experiment4_j30_sample_timing.py (timing of the exact model, output fbi/exp4_sample_timing.csv).
+
+2.  Results per heuristic: effect of FBI on each of the 26 heuristics (section 4.5).
+
+  -------------------------------------------------------------------------------------------------------------
+  Rule    SGS        Base gap %   FBI gap %   Reduction (pp)   Improved %   Avg. iter.   Base rank   FBI rank
+  ------- ---------- ------------ ----------- ---------------- ------------ ------------ ----------- ----------
+  LFT     Parallel   18.89        17.41       1.48             24.0         1.26         1           1
+
+  LST     Parallel   19.35        17.41       1.94             22.9         1.26         2           2
+
+  MTS     Parallel   19.84        17.70       2.14             32.5         1.35         3           3
+
+  LST     Serial     19.95        18.59       1.36             21.9         1.22         4           16
+
+  LFT     Serial     20.81        18.59       2.22             27.9         1.30         5           15
+
+  MTS     Serial     21.84        18.94       2.90             38.3         1.40         6           18
+
+  LNRJ    Parallel   22.06        18.05       4.01             38.5         1.43         7           6
+
+  MSLK    Parallel   22.15        18.23       3.92             31.9         1.38         8           10
+
+  MIS     Parallel   22.62        17.85       4.77             45.0         1.51         9           4
+
+  EST     Parallel   23.21        18.05       5.16             50.4         1.55         10          7
+
+  GRPW    Parallel   23.30        17.97       5.34             44.0         1.49         11          5
+
+  EFT     Parallel   23.74        18.13       5.60             54.0         1.60         12          8
+
+  GCRWC   Parallel   23.96        18.20       5.76             47.5         1.53         13          9
+
+  EST     Serial     24.63        18.26       6.36             61.0         1.63         14          11
+
+  GRWC    Parallel   24.91        18.40       6.51             51.5         1.54         15          14
+
+  MIS     Serial     25.44        19.36       6.08             52.7         1.56         16          19
+
+  MSLK    Serial     25.70        21.30       4.40             39.0         1.43         17          26
+
+  SPT     Parallel   25.88        18.35       7.53             55.8         1.62         18          12
+
+  LPT     Parallel   26.02        18.39       7.63             51.7         1.57         19          13
+
+  GRPW    Serial     26.26        19.93       6.33             49.8         1.53         20          20
+
+  LNRJ    Serial     26.72        21.13       5.59             46.5         1.50         21          25
+
+  GCRWC   Serial     26.76        20.10       6.66             51.0         1.54         22          21
+
+  EFT     Serial     27.59        18.73       8.86             66.5         1.70         23          17
+
+  GRWC    Serial     28.13        20.37       7.76             56.5         1.60         24          22
+
+  LPT     Serial     28.69        20.41       8.28             56.7         1.61         25          23
+
+  SPT     Serial     34.21        21.03       13.18            67.3         1.72         26          24
+  -------------------------------------------------------------------------------------------------------------
+
+Table A1: Results per heuristic, sorted by baseline quality (gap above CPM, rank 1 = best of 26)
+
+References
+
+Demeulemeester, E. & Herroelen, W. (1997). New benchmark results for the resource-constrained project scheduling problem. Management Science, 43(11), 1485-1492.
+
+Kolisch, R. (1996). Serial and parallel resource-constrained project scheduling methods revisited: Theory and computation. European Journal of Operational Research, 90(2), 320-333.
+
+Kolisch, R. & Hartmann, S. (2006). Experimental investigation of heuristics for resource-constrained project scheduling: An update. European Journal of Operational Research, 174(1), 23-37.
+
+Kolisch, R. & Sprecher, A. (1997). PSPLIB - A project scheduling problem library. European Journal of Operational Research, 96(1), 205-216.
+
+Li, K.Y. & Willis, R.J. (1992). An iterative scheduling technique for resource-constrained project scheduling. European Journal of Operational Research, 56(3), 370-379.
+
+Valls, V., Ballestin, F. & Quintanilla, S. (2005). Justification and RCPSP: A technique that pays. European Journal of Operational Research, 165(2), 375-386.
+
+Vanhoucke, M. (2013). Project Management with Dynamic Scheduling: Baseline Scheduling, Risk Analysis and Project Control (2nd ed.). Springer.
+
+Vanhoucke, M. (n.d.). Data-Driven Project Management with Python (ProPy). www.or-as.be/books/pmpy
+
+To do before submission (delete this page before submitting)
+
+Interne takenlijst van de groep. Deze pagina moet weg vóór de indiening.
+
+-   Keuze: tabellen 8, 10 en A1 tegenover het optimum (360 projecten met RS < 1.0) zetten in plaats van 'best known' (BK)? BK is nu gelijk aan het optimum in 372 van de 480 projecten. Als we wisselen: 1.2, 4.5 en 4.7 mee aanpassen.
+
+-   Figuren 1 t.e.m. 5 invoegen op de plaatsen met [Figure: ...] (paden staan erbij).
+
+-   Nieuwe scripts en resultaten committen en pushen (my_Experiment3_j30_fbi_all26*.py, my_Experiment4_j30_sample_timing.py, map fbi_all26/, exp4_sample_timing.csv).
+
+-   Bron in sectie 5.2 nakijken (Kolisch & Hartmann, 2006 of Kolisch, 1996) en de rode [TO CHECK]-markering verwijderen.
+
+-   Paginalimiet nakijken in de andere pagina's van het requirements-document; de beschrijving van experiment 4 in 4.8 kan eventueel korter.
+
+-   Volledig nalezen na het aanpassen van de cijfers: kloppen toon en nuances nog?
+
+-   Bij openen in Word velden bijwerken (inhoudstafel en paginanummers).

@@ -1,0 +1,173 @@
+WIJZIGINGEN: Groepstaak_project_management_kort.txt -> Groepstaak_project_management_kort_v2.txt
+=========================================================================================
+
+Waarom
+------
+FBI-experiment 1 (secties 4.5, 4.7, tabellen 8, 10, A1) was gedraaid met de oude seriële SGS
+zonder vaste tie-break, en de scripts ervan stonden niet in de repo. Het experiment is opnieuw
+gedraaid met de huidige code:
+  - Python_Experiments/my_Experiment3_j30_fbi_all26.py           (seriële én parallelle FBI op
+                                                                   alle 12.480 basisschema's,
+                                                                   onafhankelijke feasibility-check)
+  - Python_Experiments/my_Experiment3_j30_fbi_all26_analysis.py  (BK, Wilcoxon, tabellen 8, 9, 10,
+                                                                   A1, figuren 3-5)
+  - Uitvoer: Summary_Files/Experiment_3_j30_study/fbi_all26/
+Alle rekentijden komen nu uit één run. De resultaten van experiment 2 (tabel 9 en 11) komen
+exact terug (0 verschillen). Experiment 4 is getimed op 12 projecten
+(my_Experiment4_j30_sample_timing.py, fbi/exp4_sample_timing.csv).
+
+Ongewijzigd: deel A (secties 4.1-4.4, tabellen 4-7), tabel 11, hoofdstuk 1 (behalve de
+BK-definitie), onderzoeksvraag, hypothesen, referenties.
+
+
+1. Inhoudelijke conclusies die veranderd zijn
+---------------------------------------------
+- "All 13 parallel heuristics end up ahead of all 13 serial ones" klopt niet meer.
+  Nieuw: "the ten best heuristics after FBI all use the parallel SGS" (EST-Serial staat op 11).
+- "After FBI the choice of rule hardly matters, but the choice of SGS becomes decisive"
+  -> "the choice of rule matters much less, while the parallel SGS keeps the lead".
+- Parallelle FBI scoort zwakker dan eerst: 18,0% boven CPM (was 16,9%).
+- Seriële FBI op parallelle basisschema's: was "does not help on average (18.1% vs. 16.9%)".
+  Nu: ongeveer gelijk boven CPM (18,1% vs. 18,0%), maar vaker gelijk aan BK (58,2% vs. 49,7%);
+  korter in 1.629 runs, parallel korter in 1.124 van de 6.240. Dit sluit nu aan bij sectie 4.6
+  (de tegenspraak tussen experiment 1 en 2 is weg).
+- LFT-Parallel + FBI "comes close to running all 26 baselines at a tenth of the cost"
+  -> "closes part of the distance ... at less than a tenth of the cost" (2,4% vs. 1,1% boven BK).
+- Wilcoxon voor LFT-Parallel: p ≈ 8 x 10^-21, dus "p < 10^-30" -> "p < 10^-20".
+- Experiment 4 is nu wel getimed (zie punt 3).
+
+
+2. Cijfers per sectie
+---------------------
+Executive Summary
+  - "1-1.5 milliseconds" -> "about 1.5 milliseconds".
+  - Zin over SGS na FBI aangepast (zie punt 1).
+  - Toegevoegd: "in less than 0.1 seconds per project" en een zin over experiment 4
+    (de helft van 12 projecten niet opgelost binnen 10 minuten).
+
+1.2 Key Concepts
+  - BK-definitie: toegevoegd "BK equals the published optimum in 372 of the 480 projects."
+
+2.3 Experimental Setup
+  - Tekst herschreven: alle basisschema's krijgen seriële én parallelle FBI (24.960 runs,
+    één batch run); experiment 1 en 2 zijn deelselecties daarvan.
+  - Meetmaat iteraties verduidelijkt: "backward-forward cycles, including the last one without
+    improvement".
+  - Tabel 3: nieuwe rijen "FBI runs" en "Exact model"; rij "FBI experiment 1" licht aangepast.
+
+2.4 Assumptions
+  - Toegevoegd: "and no FBI schedule was shorter than the optimum".
+
+3.1 ProPy Components Used
+  - Experiment 4: "We did not run it on J30 ..." -> "we only timed the model on a sample of
+    12 J30 projects (section 4.8)".
+
+3.2 Extensions and Modifications
+  - Punt 5: nieuwe scripts my_Experiment3_j30_fbi_all26(.py / _analysis.py) vermeld.
+  - Nieuw punt 6: timing van experiment 4 (my_Experiment4_j30_sample_timing.py).
+  - Oud punt 6 wordt punt 7.
+
+3.4 Calculations and Validation
+  - "All 31,200 schedules ... check of precedences and resource use"
+    -> "All 37,440 schedules (12,480 baselines and 24,960 FBI schedules) ... check of
+       durations, precedences, resource use per time unit and makespan" + verwijzing naar
+       check_schedule; toegevoegd dat experiment 2 exact gereproduceerd is.
+
+4.2 Figuren
+  - Lege "[]" vervangen door "[Figure: <pad naar png>]" (ook bij figuren 3, 4, 5).
+
+4.5 Tabel 8 (480 projecten)            oud -> nieuw
+  Baseline serial       gap CPM 25.94 -> 25.90 | BK 9.37 -> 9.17 | =BK 37.5 -> 37.7 | =CPM 32.2 -> 32.5 | ms 0.84 -> 1.26
+  FBI serial                    19.64 -> 19.75 |    4.10 -> 4.05 |      52.3 (=)    |      40.5 (=)    |    2.45 -> 2.87
+  Baseline parallel             22.76 (=)      |    6.81 -> 6.67 |      36.7 -> 37.0 |     30.8 (=)    |    1.10 -> 1.36
+  FBI parallel                  16.93 -> 18.01 |    2.09 -> 2.88 |      56.8 -> 49.7 |     38.9 -> 35.3 |   2.26 -> 2.71
+  Par. baseline + serial FBI    18.09 -> 18.10 |    2.87 -> 2.74 |      57.1 -> 58.2 |     41.4 -> 41.6 |   2.44 -> 2.96
+  LFT parallel                  18.89 (=)      |    3.65 -> 3.52 |      43.1 -> 44.2 |     34.6 (=)    |    1.11 -> 1.33
+  LFT parallel + FBI            16.46 -> 17.41 |    1.73 -> 2.43 |      57.7 -> 50.2 |     39.2 -> 35.4 |   2.01 -> 2.52
+  LFT serial                    20.12 -> 20.81 |    4.44 -> 4.81 |      51.3 -> 50.4 |     40.0 -> 40.2 |   0.86 -> 1.28
+  LFT serial + FBI              18.33 -> 18.59 |    3.09 -> 3.16 |      57.3 -> 55.0 |     41.5 -> 42.1 |   2.01 -> 2.65
+  Best of 26 baselines          15.89 -> 15.94 |    1.22 -> 1.13 |      68.1 -> 69.2 |     43.5 (=)    |   25.2 -> 34.02
+  Best of 26 FBI                14.34 -> 14.57 |    0.11 -> 0.15 |      94.6 -> 93.1 |     44.8 -> 44.6 |  86.3 -> 72.54
+
+4.5 Tekst
+  - Reductie boven CPM: "about 6 pp for both schemes (19.6 / 16.9)" -> "about 6 pp serial
+    (25.9 -> 19.8) and about 5 pp parallel (22.8 -> 18.0)".
+  - Gap BK: 9.4 -> 4.1 en 6.8 -> 2.1  ->  9.2 -> 4.1 en 6.7 -> 2.9 ("more than half" blijft).
+  - Extra kost: "1 to 1.5 ms" -> "1.4 to 1.6 ms".
+  - Runs verbeterd: 50% -> 46%; gemiddelde verkorting 8.3% -> 8.2%.
+  - Convergentie: "96% stop after one or two iterations" -> "97% ... (at most five)".
+  - Correlatie: r = 0.90 -> 0.96; SPT serial 13.8 -> 13.2 pp; LFT parallel 2.4 -> 1.5 pp.
+  - Spreiding beste-slechtste heuristiek: 16.0 -> 4.9 pp  ->  15.3 -> 3.9 pp.
+
+4.6 Tabel 9 (afwijkingen ongewijzigd, rekentijden uit dezelfde run als tabel 8)
+  - Tijden: ~2.5 ms* -> 1.3 ms (nu rechtstreeks gemeten, sterretje weg); 65.7 -> 34.3;
+    69.0 -> 35.5; 68.6 -> 35.3; 188.5 -> 81.7; 175.9 -> 76.0 ms.
+  - Rij Optimum: "-" -> "> 600 s for 6 of 12 sample projects (section 4.8)".
+  - Voetnoot: "separate batch run, not directly comparable with table 8" -> "same run as table 8".
+  - Tekst: "about 3 ms extra" -> "about 1 ms extra"; "about 0.19 s" -> "about 0.08 s".
+
+4.7 Tabel 10                 base gap | FBI gap | reduction | improved %   (oud -> nieuw)
+  RS 0.2    68.95 -> 69.03 | 57.48 -> 58.64 | 11.47 -> 10.39 | 75.6 -> 69.5
+  RS 0.5    18.85 -> 18.78 | 11.37 -> 11.99 |  7.49 -> 6.80  | 67.6 -> 62.4
+  RS 0.7     9.61 -> 9.53  |  4.30 -> 4.90  |  5.30 -> 4.63  | 58.2 -> 50.4
+  RF 0.25   11.52 -> 11.50 |  7.77 -> 8.36  |  3.74 -> 3.14  | 33.9 -> 27.0
+  RF 0.5    23.65 -> 23.51 | 17.94 -> 18.49 |  5.71 -> 5.02  | 48.7 -> 43.8
+  RF 0.75   29.39 -> 29.50 | 22.14 -> 22.79 |  7.25 -> 6.71  | 57.8 -> 53.6
+  RF 1.0    32.86 -> 32.82 | 25.30 -> 25.87 |  7.56 -> 6.95  | 61.2 -> 57.9
+  NC 1.5    24.31 -> 24.25 | 17.82 -> 18.50 |  6.49 -> 5.76  | 50.3 -> 45.7
+  NC 1.8    25.12 -> 25.14 | 19.02 -> 19.59 |  6.10 -> 5.56  | 49.9 -> 44.9
+  NC 2.1    23.62 -> 23.61 | 18.02 -> 18.56 |  5.60 -> 5.05  | 50.9 -> 46.1
+
+4.7 Tekst
+  - "three out of four runs ... 11.5 pp" -> "seven out of ten runs ... 10.4 pp".
+  - RF 3.7-7.6 pp -> 3.1-7.0 pp; NC 5.6-6.5 pp -> 5.1-5.8 pp.
+  - Heatmap max 13.7 pp -> 12.8 pp (RS 0.2, RF 0.75 nu expliciet vermeld).
+  - RS 0.7: "halves (9.6% -> 4.3%)" -> "roughly halves (9.5% -> 4.9%)".
+
+4.8 Quality versus Computation Time
+  - "about 0.19 s" -> "about 0.08 s".
+  - Zin "Experiment 4 was not timed" vervangen door een alinea met de resultaten:
+    6 van 12 projecten opgelost in 0.5-3.1 s (telkens projecten waar de beste van 26 al optimaal
+    was), 6 bereikten de limiet van 10 minuten; daarop vond seriële FBI op alle 26 schema's in
+    5 gevallen het optimum. Plus de nuance dat de traagheid aan dit eenvoudige model met CBC ligt.
+
+4.9 Hypothesis Testing
+  - Wilcoxon: "p < 10^-30" -> "p < 10^-20", met aantallen paren (6,240 / 6,240 / 480).
+  - H5: 11.5 vs. 5.3 pp -> 10.4 vs. 4.6 pp.
+  - H6: "halves (9.6% -> 4.3%)" -> "roughly halves (9.5% -> 4.9%)".
+
+4.10 Conclusions (Part B)
+  - "1-1.5 ms" -> "about 1.5 ms"; SGS-zin aangepast (zie punt 1);
+    toegevoegd "in less than 0.1 s per project".
+
+5.1 Advantages
+  - "about 5% shorter ... roughly five days" -> "on average about 4% shorter ... roughly four days".
+  - "within about 5 percentage points" -> "within about 4 percentage points".
+
+5.3 Limitations
+  - Zin over rekentijden: "in separate batch runs, only comparable within one table"
+    -> "all heuristic times come from one run, while the exact model was timed separately on a
+       small sample".
+
+5.4 Tie-Breaking
+  - j3010_1 met MIS: toegevoegd dat de vaste tie-break 46 geeft (oude runs: 50-54).
+  - "differences of up to 8%" -> "differences of more than 8%".
+
+6 Improvements and Further Research
+  - Laatste punt "Comparison with Experiment 4" geschrapt (is uitgevoerd).
+
+Appendix 1
+  - Scriptlijst aangevuld met my_Experiment3_j30_fbi_all26.py, ..._analysis.py en
+    my_Experiment4_j30_sample_timing.py, met hun uitvoermappen.
+
+Appendix Tabel A1
+  - Volledig vervangen door de nieuwe waarden (alle 26 rijen, alle kolommen). Belangrijkste
+    verschuivingen in FBI-rang: LNRJ-P 13 -> 6, MSLK-P 12 -> 10, EST-S 15 -> 11,
+    SPT-P 10 -> 12, LPT-P 8 -> 13, GRWC-P 9 -> 14, EFT-S 16 -> 17. Basisrang: EST-S 15 -> 14,
+    GRWC-P 14 -> 15, MIS-S 19 -> 16, MSLK-S 16 -> 17, SPT-P 17 -> 18, LPT-P 18 -> 19.
+
+To do-pagina
+  - Afgewerkt en verwijderd: scripts van experiment 1, tijdmeting in één run, experiment 4 timen.
+  - Herschreven: keuze BK vs. optimum (nu als open keuze, met "BK = optimum in 372/480").
+  - Nieuw: figuren invoegen, nieuwe scripts en resultaten committen en pushen.
+  - Behouden: bron 5.2, paginalimiet, nalezen, velden bijwerken in Word.

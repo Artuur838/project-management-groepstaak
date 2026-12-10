@@ -86,7 +86,7 @@ def _forward(variant, project, start_times):
 def forward_backward_improvement(variant, project, schedule, makespan):
     """Iterate backward + forward pass while the makespan decreases.
 
-    Returns a dict with the final makespan, the number of improving iterations,
+    Returns a dict with the final makespan and schedule, the number of improving iterations,
     the number of passes that produced a LONGER schedule than the current one,
     and the makespan after the first (unguarded) backward-forward iteration."""
     improving = 0
@@ -110,6 +110,7 @@ def forward_backward_improvement(variant, project, schedule, makespan):
             break
     return {
         "makespan": makespan,
+        "schedule": schedule,
         "iterations": improving,
         "worse_passes": worse_passes,
         "first_iteration_makespan": first_iteration_makespan,

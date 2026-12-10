@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import csv
 import multiprocessing as mp
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -41,6 +42,19 @@ def _solve(path: str, queue) -> None:
     queue.put((makespan, time.perf_counter() - t0))
 
 
+def _kill_process_tree(proc) -> None:
+    """Stop the worker AND the CBC solver it started (terminating only the worker
+    leaves cbc.exe running in the background)."""
+    if sys.platform == "win32":
+        subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    else:
+        subprocess.run(["pkill", "-KILL", "-P", str(proc.pid)],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        proc.kill()
+    proc.join()
+
+
 def main() -> None:
     from Python_Experiments.my_Experiment3_j30_analysis import parameters, read_optima
 
@@ -55,8 +69,7 @@ def main() -> None:
         proc.start()
         proc.join(TIME_LIMIT_S)
         if proc.is_alive():
-            proc.terminate()
-            proc.join()
+            _kill_process_tree(proc)
             makespan, seconds, status = "", TIME_LIMIT_S, "time limit"
         else:
             makespan, seconds = queue.get()

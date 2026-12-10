@@ -630,10 +630,60 @@ lengthening a schedule. For that reason the serial variant remains our
 improvement.
 
 5.3 Computation time
-> Compare the computation time of the heuristic with that of experiment 4
-> on a small sample. Is the gain worth the extra time?
 
-[FILL IN]
+We ran the exact integer programming model of experiment 4 (PuLP/CBC, with
+time windows and an LFT upper bound, as in my_Experiment4_optimal.py) on a
+sample of 12 projects: one project per RF x RS cell with RS < 1.0 (NC 1.5,
+instance 1). Each project got a time limit of 10 minutes.
+
+Table 7 - Exact model vs. heuristics on a 12-project sample (makespan; time)
++---------+------+------+-----+-------------+----------+------------+------------------+
+| Project | RF   | RS   | Opt | Exact model | Best of  | + FBI      | FBI serial on    |
+|         |      |      |     | (IP, CBC)   | 26       | serial     | all 26           |
++---------+------+------+-----+-------------+----------+------------+------------------+
+| j301_1  | 0.25 | 0.2  | 43  | 43 (3.1 s)  | 43       | 43         | 43               |
+| j302_1  | 0.25 | 0.5  | 38  | 38 (1.0 s)  | 38       | 38         | 38               |
+| j303_1  | 0.25 | 0.7  | 72  | 72 (0.8 s)  | 72       | 72         | 72               |
+| j305_1  | 0.50 | 0.2  | 53  | > 600 s     | 54       | 54         | 53               |
+| j306_1  | 0.50 | 0.5  | 59  | > 600 s     | 64       | 59         | 59               |
+| j307_1  | 0.50 | 0.7  | 55  | 55 (0.5 s)  | 55       | 55         | 55               |
+| j309_1  | 0.75 | 0.2  | 83  | > 600 s     | 83       | 83         | 83               |
+| j3010_1 | 0.75 | 0.5  | 42  | 42 (1.2 s)  | 42       | 42         | 42               |
+| j3011_1 | 0.75 | 0.7  | 54  | > 600 s     | 56       | 56         | 54               |
+| j3013_1 | 1.00 | 0.2  | 58  | > 600 s     | 63       | 61         | 61               |
+| j3014_1 | 1.00 | 0.5  | 50  | > 600 s     | 52       | 51         | 50               |
+| j3015_1 | 1.00 | 0.7  | 46  | 46 (1.3 s)  | 46       | 46         | 46               |
++---------+------+------+-----+-------------+----------+------------+------------------+
+| Time per project                          | 37-140 ms (best of 26 + FBI) | 85-437 ms   |
++-------------------------------------------+------------------------------+-------------+
+"> 600 s": no solution within the 10-minute time limit.
+Sources: Summary_Files/Experiment_3_j30_study/fbi/exp4_sample_timing.csv
+(Python_Experiments/my_Experiment4_j30_sample_timing.py) and j30_fbi_results.csv.
+
+The exact model solves only half of the sample within 10 minutes. The six
+projects it solves are solved in 0.5-3.1 s, but these are exactly the
+projects where the best of the 26 rules was already optimal. The six
+projects where it hits the time limit are the harder ones (RF >= 0.5), for
+which the heuristics leave a gap. The computation time of the exact model
+therefore rises sharply with the difficulty of the project. For one hard
+project it is at least 1,000 times slower than our heuristic, without
+returning a schedule.
+
+On those six hard projects, FBI serial on all 26 schedules finds the optimal
+makespan in five, in less than 0.5 s per project. Only j3013_1 (RF 1.0,
+RS 0.2) remains 3 time units (5%) above the optimum. The heuristic cannot
+prove that a schedule is optimal. We only know it because the optima are
+published in j30opt.sm.
+
+Is the gain worth the extra time? Within the heuristics, clearly yes: FBI
+serial on the best of 26 costs about 3 ms extra per project, and FBI on all
+26 about 0.12 s, while it halves the gap to the optimum (section 5.1). The
+exact model is only an option for easy projects, where a priority rule is
+usually already optimal. Note that the slowness is a property of this
+particular model (a basic time-indexed formulation, solved with the free CBC
+solver without tuning), not of exact methods in general. Specialised
+branch-and-bound algorithms, such as the one of Demeulemeester & Herroelen
+(1997) that produced the J30 optima, solve these projects much faster.
 
 
 --------------------------------------------------------------------------

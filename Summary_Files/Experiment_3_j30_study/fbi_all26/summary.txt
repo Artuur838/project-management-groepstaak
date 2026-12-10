@@ -1,0 +1,80 @@
+Projects: 480; runs: 24960
+BK equals the optimum in 372/480 projects
+
+Table 8 (480 projects): gap CPM | gap BK | =BK % | =CPM % | ms/project
+  Baseline, serial (avg. 13 rules)            25.90   9.17   37.7   32.5     1.26
+  FBI, serial (avg. 13 rules)                 19.75   4.05   52.3   40.5     2.87
+  Baseline, parallel (avg. 13 rules)          22.76   6.67   37.0   30.8     1.36
+  FBI, parallel (avg. 13 rules)               18.01   2.88   49.7   35.3     2.71
+  Parallel baseline + FBI with serial SGS     18.10   2.74   58.2   41.6     2.96
+  Best single rule: LFT parallel              18.89   3.52   44.2   34.6     1.33
+  LFT parallel + FBI                          17.41   2.43   50.2   35.4     2.52
+  LFT serial                                  20.81   4.81   50.4   40.2     1.28
+  LFT serial + FBI                            18.59   3.16   55.0   42.1     2.65
+  Multi-pass: best of 26 baselines            15.94   1.13   69.2   43.5    34.02
+  Multi-pass: best of 26 FBI                  14.57   0.15   93.1   44.6    72.54
+
+Table A1: rule sgs | base gap | FBI gap | red. | improved % | iter | base rank | FBI rank
+  LFT   Parallel  18.89  17.41   1.48  24.0  1.26   1   1
+  LST   Parallel  19.35  17.41   1.94  22.9  1.26   2   2
+  MTS   Parallel  19.84  17.70   2.14  32.5  1.35   3   3
+  LST   Serial    19.95  18.59   1.36  21.9  1.22   4  16
+  LFT   Serial    20.81  18.59   2.22  27.9  1.30   5  15
+  MTS   Serial    21.84  18.94   2.90  38.3  1.40   6  18
+  LNRJ  Parallel  22.06  18.05   4.01  38.5  1.43   7   6
+  MSLK  Parallel  22.15  18.23   3.92  31.9  1.38   8  10
+  MIS   Parallel  22.62  17.85   4.77  45.0  1.51   9   4
+  EST   Parallel  23.21  18.05   5.16  50.4  1.55  10   7
+  GRPW  Parallel  23.30  17.97   5.34  44.0  1.49  11   5
+  EFT   Parallel  23.74  18.13   5.60  54.0  1.60  12   8
+  GCRWC Parallel  23.96  18.20   5.76  47.5  1.53  13   9
+  EST   Serial    24.63  18.26   6.36  61.0  1.63  14  11
+  GRWC  Parallel  24.91  18.40   6.51  51.5  1.54  15  14
+  MIS   Serial    25.44  19.36   6.08  52.7  1.56  16  19
+  MSLK  Serial    25.70  21.30   4.40  39.0  1.43  17  26
+  SPT   Parallel  25.88  18.35   7.53  55.8  1.62  18  12
+  LPT   Parallel  26.02  18.39   7.63  51.7  1.57  19  13
+  GRPW  Serial    26.26  19.93   6.33  49.8  1.53  20  20
+  LNRJ  Serial    26.72  21.13   5.59  46.5  1.50  21  25
+  GCRWC Serial    26.76  20.10   6.66  51.0  1.54  22  21
+  EFT   Serial    27.59  18.73   8.86  66.5  1.70  23  17
+  GRWC  Serial    28.13  20.37   7.76  56.5  1.60  24  22
+  LPT   Serial    28.69  20.41   8.28  56.7  1.61  25  23
+  SPT   Serial    34.21  21.03  13.18  67.3  1.72  26  24
+
+Section 4.5 (FBI with same SGS, 12,480 runs):
+  runs improved: 45.6%
+  avg. makespan reduction when improved: 8.21%
+  runs longer than baseline: 0
+  runs with <= 2 iterations: 96.6%; max iterations: 5
+  correlation base gap vs reduction (26 heuristics): r = 0.96
+  spread best-worst heuristic: base 15.32 pp, FBI 3.89 pp
+  after FBI: worst parallel rank 14, best serial rank 11
+  FBI top 3: LFT-Parallel, LST-Parallel, MTS-Parallel
+  Wilcoxon serial: p = 0 (n = 6240)
+  Wilcoxon parallel: p = 0 (n = 6240)
+  Wilcoxon LFT parallel: p = 7.59e-21 (n = 480)
+  parallel baselines: serial FBI shorter in 1629, parallel FBI shorter in 1124, equal in 3487 of 6240 runs
+
+Table 10: parameter level | base gap | FBI gap | reduction | improved %
+  RS   0.2  69.03  58.64  10.39  69.5
+  RS   0.5  18.78  11.99   6.80  62.4
+  RS   0.7   9.53   4.90   4.63  50.4
+  RS   1.0   0.00   0.00   0.00   0.0
+  RF  0.25  11.50   8.36   3.14  27.0
+  RF   0.5  23.51  18.49   5.02  43.8
+  RF  0.75  29.50  22.79   6.71  53.6
+  RF   1.0  32.82  25.87   6.95  57.9
+  NC   1.5  24.25  18.50   5.76  45.7
+  NC   1.8  25.14  19.59   5.56  44.9
+  NC   2.1  23.61  18.56   5.05  46.1
+  heatmap max: 12.75 pp at RF 0.75, RS 0.2
+
+Table 9 (360 projects, vs. optimum; times from this run):
+  Best single rule (LFT-Parallel)       5.69% opt  23.9%     1.3 ms (all 480: 4.27%)
+  Best of 26 combinations               2.47% opt  51.9%    34.3 ms (all 480: 1.85%)
+  + FBI serial (our improvement)        1.98% opt  57.2%    35.5 ms (all 480: 1.48%)
+  + FBI parallel (control)              2.09% opt  54.2%    35.3 ms (all 480: 1.57%)
+  FBI serial on all 26, best kept       1.17% opt  67.2%    81.7 ms (all 480: 0.88%)
+  FBI parallel on all 26, best kept     1.24% opt  60.3%    76.0 ms (all 480: 0.93%)
+  consistency with experiment 2: 0 makespan mismatches
