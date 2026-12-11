@@ -1,0 +1,15 @@
+series,effect,df,df_error,F,p,eta2
+LFT-Parallel,RS,2,324,70.0926,0.0,0.2282
+LFT-Parallel,RF,3,324,25.5548,0.0,0.1248
+LFT-Parallel,NC,2,324,3.4032,0.0345,0.0111
+LFT-Parallel,RS x RF,6,324,4.2942,0.0003,0.0419
+LFT-Parallel,RS x NC,4,324,1.8182,0.125,0.0118
+LFT-Parallel,RF x NC,6,324,1.6095,0.1438,0.0157
+LFT-Parallel,RS x RF x NC,12,324,1.9959,0.0241,0.039
+Average of 26 heuristics,RS,2,324,196.0788,0.0,0.4031
+Average of 26 heuristics,RF,3,324,60.4455,0.0,0.1864
+Average of 26 heuristics,NC,2,324,7.6051,0.0006,0.0156
+Average of 26 heuristics,RS x RF,6,324,5.162,0.0,0.0318
+Average of 26 heuristics,RS x NC,4,324,3.241,0.0126,0.0133
+Average of 26 heuristics,RF x NC,6,324,1.2073,0.3021,0.0074
+Average of 26 heuristics,RS x RF x NC,12,324,0.7501,0.7016,0.0093

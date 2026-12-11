@@ -1,0 +1,38 @@
+Unit of analysis: 360 projects with RS < 1.0 (26 heuristics averaged per project)
+
+Three-way ANOVA on deviation from optimum, LFT-Parallel:
+  RS           F(2,324) =   70.09  p = < 0.001  eta2 = 0.228
+  RF           F(3,324) =   25.55  p = < 0.001  eta2 = 0.125
+  NC           F(2,324) =    3.40  p = 0.034    eta2 = 0.011
+  RS x RF      F(6,324) =    4.29  p = < 0.001  eta2 = 0.042
+  RS x NC      F(4,324) =    1.82  p = 0.125    eta2 = 0.012
+  RF x NC      F(6,324) =    1.61  p = 0.144    eta2 = 0.016
+  RS x RF x NC F(12,324) =    2.00  p = 0.024    eta2 = 0.039
+
+Three-way ANOVA on deviation from optimum, Average of 26 heuristics:
+  RS           F(2,324) =  196.08  p = < 0.001  eta2 = 0.403
+  RF           F(3,324) =   60.45  p = < 0.001  eta2 = 0.186
+  NC           F(2,324) =    7.61  p = < 0.001  eta2 = 0.016
+  RS x RF      F(6,324) =    5.16  p = < 0.001  eta2 = 0.032
+  RS x NC      F(4,324) =    3.24  p = 0.013    eta2 = 0.013
+  RF x NC      F(6,324) =    1.21  p = 0.302    eta2 = 0.007
+  RS x RF x NC F(12,324) =    0.75  p = 0.702    eta2 = 0.009
+
+Paired t-tests (per project, deviation from optimum %):
+  Baseline vs standard FBI (avg. 26)                11.62 ->   5.61  t(359) =  34.31  p = < 0.001  d_z = 1.81
+  Baseline vs standard FBI (LFT-Parallel)            5.69 ->   4.21  t(359) =  10.09  p = < 0.001  d_z = 0.53
+  Standard FBI vs mixed FBI (avg. 26)                5.61 ->   2.47  t(359) =  26.51  p = < 0.001  d_z = 1.40
+  Fixed parallel/serial FBI vs mixed FBI (avg. 26)   3.88 ->   2.47  t(359) =  15.70  p = < 0.001  d_z = 0.83
+  Standard FBI vs mixed FBI (LFT-Parallel)           4.21 ->   2.13  t(359) =  13.36  p = < 0.001  d_z = 0.70
+
+Three-way ANOVA on the gain of standard FBI (pp, avg. 26 heuristics):
+  RS           F(2,324) =   28.75  p = < 0.001  eta2 = 0.111
+  RF           F(3,324) =   32.02  p = < 0.001  eta2 = 0.185
+  NC           F(2,324) =    2.64  p = 0.073    eta2 = 0.010
+  RS x RF      F(6,324) =    1.93  p = 0.076    eta2 = 0.022
+  RS x NC      F(4,324) =    2.70  p = 0.031    eta2 = 0.021
+  RF x NC      F(6,324) =    0.90  p = 0.492    eta2 = 0.010
+  RS x RF x NC F(12,324) =    0.65  p = 0.802    eta2 = 0.015
+  mean gain at RS 0.2: 7.13 pp
+  mean gain at RS 0.5: 6.39 pp
+  mean gain at RS 0.7: 4.51 pp

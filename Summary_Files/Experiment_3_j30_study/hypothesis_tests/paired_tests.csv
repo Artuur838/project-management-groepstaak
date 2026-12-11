@@ -1,0 +1,6 @@
+comparison,mean_before,mean_after,mean_difference_pp,t,df,p,cohen_dz
+Baseline vs standard FBI (avg. 26),11.62,5.61,6.01,34.31,359,2.2422311574547424e-115,1.81
+Baseline vs standard FBI (LFT-Parallel),5.69,4.21,1.48,10.09,359,3.111770867188526e-21,0.53
+Standard FBI vs mixed FBI (avg. 26),5.61,2.47,3.15,26.51,359,1.5671299759284656e-86,1.4
+Fixed parallel/serial FBI vs mixed FBI (avg. 26),3.88,2.47,1.41,15.7,359,1.1674072755439214e-42,0.83
+Standard FBI vs mixed FBI (LFT-Parallel),4.21,2.13,2.07,13.36,359,2.4374738218581084e-33,0.7
